@@ -1,0 +1,56 @@
+[
+ {
+  "title": "Les exigences avant les technologies",
+  "cover": "Partir du contexte",
+  "sections": [
+   {
+    "heading": "Décrire le parcours métier",
+    "text": "Suivez une demande de sa création à sa validation, puis à son traitement et son reporting. Identifiez les acteurs, leurs droits et les éléments qui doivent rester traçables."
+   },
+   {
+    "heading": "Formuler des exigences vérifiables",
+    "text": "Précisez l’action, la charge attendue et le délai acceptable. Faites de même pour la reprise, les droits et la fraîcheur des rapports. Distinguez les volumes mesurés des hypothèses."
+   },
+   {
+    "heading": "Comparer les options",
+    "text": "Évaluez la maintenabilité, les compétences disponibles, le coût et les possibilités de récupération. Consignez les compromis et les conditions qui justifieraient une nouvelle décision."
+   }
+  ]
+ },
+ {
+  "title": "Des données opérationnelles aux rapports fiables",
+  "cover": "Des données traçables",
+  "sections": [
+   {
+    "heading": "Définir les indicateurs",
+    "text": "Un chiffre de ventes peut représenter les commandes, les paiements ou les livraisons. Convenez de la définition, du fuseau horaire, des remboursements et du responsable de validation."
+   },
+   {
+    "heading": "Préserver la traçabilité",
+    "text": "Conservez les références sources et les métadonnées nécessaires pour expliquer les transformations, dans le respect des règles de conservation et de confidentialité."
+   },
+   {
+    "heading": "Prévoir les exceptions",
+    "text": "Vérifiez les doublons, les références et les totaux. Définissez le traitement des données tardives, les reprises et le responsable des anomalies. Une tâche terminée ne prouve pas la qualité du résultat."
+   }
+  ]
+ },
+ {
+  "title": "Rendre les déploiements fiables",
+  "cover": "Déployer avec méthode",
+  "sections": [
+   {
+    "heading": "Identifier la version",
+    "text": "Reliez chaque déploiement à une révision source, un artefact et des changements de configuration. Une version doit être identifiable et reproductible."
+   },
+   {
+    "heading": "Vérifier ce qui peut échouer",
+    "text": "Choisissez des contrôles adaptés aux risques du changement : droits, compatibilité des migrations, transactions métier et comportement observable."
+   },
+   {
+    "heading": "Préparer la reprise",
+    "text": "Distinguez le retour à une version applicative de la restauration des données. Vérifiez la compatibilité et testez la procédure de récupération avant l’incident. Attribuez les responsabilités de décision et d’intervention."
+   }
+  ]
+ }
+]

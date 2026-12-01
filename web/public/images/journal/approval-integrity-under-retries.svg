@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" role="img" aria-label="Approval state transition with idempotent retry">
+<title>Approval state transition with idempotent retry</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1a1a18"/><stop offset="0.6" stop-color="#34402c"/><stop offset="1" stop-color="#627254"/></linearGradient>
+<radialGradient id="glow" cx="0.85" cy="0.1" r="0.7"><stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+<pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1"/></pattern>
+<filter id="sh" x="-30%" y="-30%" width="160%" height="180%"><feDropShadow dx="0" dy="8" stdDeviation="9" flood-color="#000" flood-opacity="0.22"/></filter>
+<marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10z" fill="#b7c69d"/></marker>
+</defs>
+<rect width="400" height="200" fill="url(#bg)"/>
+<rect width="400" height="200" fill="url(#grid)"/>
+<rect width="400" height="200" fill="url(#glow)"/>
+<path d="M226 64h22M300 64h22" stroke="#b7c69d" stroke-width="2" marker-end="url(#ar)"/><rect x="170" y="44" width="56" height="40" rx="10" fill="#ffffff" filter="url(#sh)" /><rect x="180" y="58" width="30" height="6" rx="3.0" fill="#d9ded0"/><rect x="180" y="70" width="20" height="5" rx="2.5" fill="#e8ebe2"/><rect x="248" y="44" width="52" height="40" rx="10" fill="#ffffff" filter="url(#sh)" /><rect x="257" y="58" width="30" height="6" rx="3.0" fill="#d9ded0"/><rect x="257" y="70" width="18" height="5" rx="2.5" fill="#e8ebe2"/><rect x="322" y="44" width="60" height="40" rx="10" fill="#b7c69d" filter="url(#sh)" /><rect x="332" y="58" width="30" height="6" rx="3.0" fill="#627254"/><circle cx="366" cy="70" r="7" fill="#627254"/><path d="M362.85 70.14l2.24 2.24 4.34-4.62" fill="none" stroke="#ffffff" stroke-width="1.82" stroke-linecap="round" stroke-linejoin="round"/><path d="M262 44c0-22 26-22 26 0" fill="none" stroke="#ffb27a" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#ar)"/><rect x="282" y="12" width="40" height="18" rx="9" fill="#ffb27a"/><text x="302" y="25" text-anchor="middle" font-family="monospace" font-size="10" font-weight="700" fill="#1a1a18">×2</text><rect x="300" y="104" width="82" height="30" rx="8" fill="#ffffff" filter="url(#sh)" /><text x="314" y="123" font-family="monospace" font-size="11" font-weight="700" fill="#627254">v3</text><rect x="336" y="116" width="34" height="6" rx="3.0" fill="#d9ded0"/></svg>
