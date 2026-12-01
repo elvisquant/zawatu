@@ -1,4 +1,8 @@
-name: Build and publish static website
+name: Build and publish website
+
+# Builds the React + TypeScript site in web/ (prerendered to static HTML)
+# and publishes it to GitHub Pages at zawatu.com.
+# Requires Settings → Pages → Build and deployment → Source: "GitHub Actions".
 
 on:
   push:
@@ -15,25 +19,38 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
     steps:
       - name: Check out source
         uses: actions/checkout@v6
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
       - name: Configure Pages
         id: pages
         uses: actions/configure-pages@v5
-      - name: Build static website
+      - name: Install dependencies
+        run: npm ci
+      - name: Build and prerender the website
         env:
           SITE_BASE_PATH: ${{ steps.pages.outputs.base_path }}
           SITE_URL: ${{ steps.pages.outputs.origin }}
-        run: python3 scripts/build.py
-      - name: Check published files
+        run: npm run build
+      - name: Check links, anchors and page metadata
         env:
           SITE_BASE_PATH: ${{ steps.pages.outputs.base_path }}
-        run: python3 scripts/check_site.py
+        run: python3 scripts/check_links.py dist
+      - name: Keep the custom domain
+        run: cp ../CNAME dist/CNAME
       - name: Upload website
         uses: actions/upload-pages-artifact@v4
         with:
-          path: dist
+          path: web/dist
   deploy:
     environment:
       name: github-pages
