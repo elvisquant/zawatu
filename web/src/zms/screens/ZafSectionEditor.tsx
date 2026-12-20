@@ -39,7 +39,7 @@ function ZafSectionEditor({ id }: { id?: string }) {
   const builtIn = !isNew && !!drafted[form.id]
   const idTaken = isNew && state.books.some((b) => b.sections.some((s) => s.id === sectionId))
   const error = !form.title.en.trim() ? 'The English title is required.' : idTaken ? `${sectionId} already exists. Change the number.` : ''
-  const back = `/zms/zaf/?book=${book.slug}`
+  const back = `/zms/zaf/books/${book.slug}/`
 
   const save = () => {
     setSubmitted(true)
@@ -62,7 +62,7 @@ function ZafSectionEditor({ id }: { id?: string }) {
   return (
     <div className="z-page z-page--form">
       <PageHead
-        back={{ to: back, label: 'ZAF library' }}
+        back={{ to: back, label: `Book ${book.roman}` }}
         eyebrow={`Book ${book.roman} · ${book.title.en}`}
         title={isNew ? 'New section' : form.id}
         actions={
@@ -112,7 +112,7 @@ function ZafSectionEditor({ id }: { id?: string }) {
         </div>
       </Card>
 
-      {!isNew && !builtIn && (
+      {!isNew && (
         <Card className="z-card--danger">
           <div className="z-dangerrow">
             <p className="z-muted z-small">Remove this section from Book {book.roman}.</p>

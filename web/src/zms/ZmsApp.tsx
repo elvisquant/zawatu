@@ -12,14 +12,12 @@ import Expertise from './screens/Expertise'
 import ExpertiseEditor from './screens/ExpertiseEditor'
 import Journal from './screens/Journal'
 import Login from './screens/Login'
-import Media from './screens/Media'
 import Overview from './screens/Overview'
 import PageEditor from './screens/PageEditor'
-import Pages from './screens/Pages'
 import Settings from './screens/Settings'
 import Visitors, { Countries, PageViews, People } from './screens/Visitors'
 import Zaf from './screens/Zaf'
-import ZafBookEditor from './screens/ZafBookEditor'
+import ZafBookEditor, { NewBook } from './screens/ZafBookEditor'
 import ZafReleaseEditor from './screens/ZafReleaseEditor'
 import ZafSectionEditor from './screens/ZafSectionEditor'
 import ZmsNotFound from './screens/ZmsNotFound'
@@ -65,7 +63,7 @@ export default function ZmsApp() {
             }
           >
             <Route index element={<Overview />} />
-            <Route path="pages" element={<Pages />} />
+            <Route path="pages" element={<Navigate to="/zms/pages/home/" replace />} />
             <Route path="pages/:id" element={<PageEditor />} />
             <Route path="about" element={<About />} />
             <Route path="journal" element={<Journal />} />
@@ -73,6 +71,7 @@ export default function ZmsApp() {
             <Route path="journal/:id" element={<ArticleEditor />} />
             <Route path="comments" element={<Comments />} />
             <Route path="zaf" element={<Zaf />} />
+            <Route path="zaf/books/new" element={<NewBook />} />
             <Route path="zaf/books/:slug" element={<ZafBookEditor />} />
             <Route path="zaf/sections/:id" element={<ZafSectionEditor />} />
             <Route path="zaf/releases/:id" element={<ZafReleaseEditor />} />
@@ -82,7 +81,6 @@ export default function ZmsApp() {
             <Route path="visitors/page-views" element={<PageViews />} />
             <Route path="visitors/countries" element={<Countries />} />
             <Route path="visitors/people" element={<People />} />
-            <Route path="media" element={<Media />} />
             <Route path="settings" element={<Settings />} />
             <Route path="*" element={<ZmsNotFound />} />
           </Route>

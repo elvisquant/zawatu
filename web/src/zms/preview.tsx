@@ -117,7 +117,7 @@ export function BlockView({ block, lang }: { block: Block; lang: Lang }) {
   }
 }
 
-export function PagePreview({ page, lang, selected, onSelect, device }: { page: SitePage; lang: Lang; selected: string | null; onSelect: (id: string) => void; device: 'desktop' | 'mobile' }) {
+export function PagePreview({ page, lang, selected, onSelect, device, full }: { page: SitePage; lang: Lang; selected: string | null; onSelect: (id: string) => void; device: 'desktop' | 'mobile'; full?: boolean }) {
   const scroller = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -134,7 +134,7 @@ export function PagePreview({ page, lang, selected, onSelect, device }: { page: 
   }
 
   return (
-    <div className={cx('zp-frame', device === 'mobile' && 'zp-frame--mobile')}>
+    <div className={cx('zp-frame', device === 'mobile' && 'zp-frame--mobile', full && 'zp-frame--full')}>
       <div className="tracker__bar zp-frame__bar" aria-hidden="true">
         <i />
         <i />

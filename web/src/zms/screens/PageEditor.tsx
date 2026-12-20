@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useParams } from 'react-router'
 import { plain } from '../../components/ui'
 import { useAlert } from '../alert'
@@ -32,7 +33,11 @@ import {
   useTitle,
   useToast,
 } from '../ui'
-import { missingFrench } from './Pages'
+
+/** True when a visible block has English text but no French text. */
+function missingFrench(page: SitePage): boolean {
+  return page.sections.some((b) => b.visible && (['eyebrow', 'title', 'body'] as const).some((k) => b.content.en[k].trim() && !b.content.fr[k].trim()))
+}
 
 type TextKey = 'eyebrow' | 'title' | 'body' | 'caption' | 'name' | 'role'
 
@@ -64,7 +69,7 @@ function PageEditor({ id }: { id?: string }) {
   const [lang, setLang] = useState<Lang>('en')
   const [tab, setTab] = useState<'content' | 'settings'>('content')
   const [selected, setSelected] = useState<string | null>(saved?.sections[0]?.id ?? null)
-  const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop')
+  const [preview, setPreview] = useState(false)
   const [adding, setAdding] = useState(false)
   const alert = useAlert()
   useTitle(saved ? `Edit · ${saved.title.en}` : 'Page not found')
@@ -140,7 +145,6 @@ function PageEditor({ id }: { id?: string }) {
   return (
     <div className="z-page z-page--editor">
       <PageHead
-        back={{ to: '/zms/pages/', label: 'Pages' }}
         title={
           <span className="z-titleline">
             {draft.title[lang] || draft.title.en}
@@ -160,6 +164,9 @@ function PageEditor({ id }: { id?: string }) {
                 View live
               </Btn>
             )}
+            <Btn icon="eye" onClick={() => setPreview(true)}>
+              Preview
+            </Btn>
             <Btn icon="save" onClick={() => save()} disabled={!dirty}>
               Save
             </Btn>
@@ -181,17 +188,6 @@ function PageEditor({ id }: { id?: string }) {
         />
         <div className="z-editorbar__right">
           <LangTabs value={lang} onChange={setLang} missing={{ fr: missing }} />
-          {tab === 'content' && (
-            <Segmented
-              label="Preview size"
-              value={device}
-              onChange={setDevice}
-              options={[
-                ['desktop', <Icon key="d" name="monitor" size={15} />],
-                ['mobile', <Icon key="m" name="smartphone" size={15} />],
-              ]}
-            />
-          )}
         </div>
       </div>
 
@@ -208,7 +204,7 @@ function PageEditor({ id }: { id?: string }) {
                 const summary = plain(c.title || c.body || c.caption || c.items[0]?.title || '') || 'Empty section'
                 const open = selected === b.id
                 return (
-                  <li key={b.id} className={cx('z-block', open && 'is-open', !b.visible && 'is-hidden')}>
+                  <li key={b.id} id={`block-${b.id}`} className={cx('z-block', open && 'is-open', !b.visible && 'is-hidden')}>
                     <div className="z-block__head">
                       <button type="button" className="z-block__select" onClick={() => setSelected(open ? null : b.id)} aria-expanded={open}>
                         <span className="z-block__icon" aria-hidden="true">
@@ -272,13 +268,6 @@ function PageEditor({ id }: { id?: string }) {
               </button>
             )}
           </div>
-          <div className="z-editor__preview">
-            <div className="z-editor__head">
-              <h2 className="z-card__title">Preview</h2>
-              <span className="z-muted z-small">Click a section to edit it</span>
-            </div>
-            <PagePreview page={draft} lang={lang} selected={selected} onSelect={setSelected} device={device} />
-          </div>
         </div>
       ) : (
         <div className="z-grid z-grid--settings">
@@ -314,7 +303,62 @@ function PageEditor({ id }: { id?: string }) {
       )}
 
       <SaveBar dirty={dirty} onDiscard={discard} onSave={() => save()} />
+      {preview && (
+        <PreviewScreen
+          page={draft}
+          lang={lang}
+          setLang={setLang}
+          onClose={() => setPreview(false)}
+          onEdit={(blockId) => {
+            setPreview(false)
+            setTab('content')
+            setSelected(blockId)
+            window.setTimeout(() => document.getElementById(`block-${blockId}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60)
+          }}
+        />
+      )}
     </div>
+  )
+}
+
+/** Full-screen preview of the page. Clicking a section goes back to the editor with that section open. */
+function PreviewScreen({ page, lang, setLang, onClose, onEdit }: { page: SitePage; lang: Lang; setLang: (l: Lang) => void; onClose: () => void; onEdit: (blockId: string) => void }) {
+  const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop')
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    document.addEventListener('keydown', onKey)
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = ''
+    }
+  }, [onClose])
+  return createPortal(
+    <div className="z-fullpreview" role="dialog" aria-modal="true" aria-label={`Preview of ${page.title.en}`}>
+      <div className="z-fullpreview__bar">
+        <Btn icon="arrow-left" onClick={onClose}>
+          Back to editing
+        </Btn>
+        <strong className="z-fullpreview__title">Preview · {page.title[lang] || page.title.en}</strong>
+        <span className="z-muted z-small z-fullpreview__hint">Click any section to edit it</span>
+        <div className="z-fullpreview__tools">
+          <LangTabs value={lang} onChange={setLang} />
+          <Segmented
+            label="Screen size"
+            value={device}
+            onChange={setDevice}
+            options={[
+              ['desktop', <Icon key="d" name="monitor" size={15} />],
+              ['mobile', <Icon key="m" name="smartphone" size={15} />],
+            ]}
+          />
+        </div>
+      </div>
+      <div className="z-fullpreview__stage">
+        <PagePreview page={page} lang={lang} selected={null} onSelect={onEdit} device={device} full />
+      </div>
+    </div>,
+    document.body,
   )
 }
 

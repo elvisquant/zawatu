@@ -31,6 +31,7 @@ export const ZMS_SCREENS = [
   'journal/new/',
   'comments/',
   'zaf/',
+  'zaf/books/new/',
   'zaf/sections/new/',
   'zaf/releases/new/',
   'expertise/',
@@ -39,7 +40,6 @@ export const ZMS_SCREENS = [
   'visitors/page-views/',
   'visitors/countries/',
   'visitors/people/',
-  'media/',
   'settings/',
 ]
 

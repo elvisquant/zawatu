@@ -73,7 +73,13 @@ export function Shell() {
     {
       label: 'Content',
       items: [
-        { to: '/zms/pages/', label: 'Pages', icon: 'file' },
+        {
+          id: 'pages',
+          label: 'Pages',
+          icon: 'file',
+          match: ['/zms/pages/'],
+          children: state.pages.map((p) => ({ to: `/zms/pages/${p.id}/`, label: p.title.en, icon: p.id === 'home' ? 'home' : 'file' })),
+        },
         { to: '/zms/about/', label: 'About', icon: 'user' },
         {
           id: 'journal',
@@ -108,10 +114,7 @@ export function Shell() {
     },
     {
       label: 'Site',
-      items: [
-        { to: '/zms/media/', label: 'Media', icon: 'image' },
-        { to: '/zms/settings/', label: 'Settings', icon: 'settings' },
-      ],
+      items: [{ to: '/zms/settings/', label: 'Settings', icon: 'settings' }],
     },
   ]
 
@@ -182,6 +185,7 @@ export function Shell() {
           <Crumbs state={state} />
           <div className="zms-top__actions">
             <GlobalSearch />
+            <FullscreenButton />
             <NewMenu />
           </div>
         </header>
@@ -296,7 +300,7 @@ function crumbsFor(pathname: string, search: string, state: ZmsState): Crumb[] {
     case undefined:
       return [{ label: 'Overview' }]
     case 'pages':
-      return b ? [{ label: 'Pages', to: '/zms/pages/' }, { label: state.pages.find((p) => p.id === b)?.title.en ?? 'Page' }] : [{ label: 'Pages' }]
+      return [{ label: 'Pages' }, { label: state.pages.find((p) => p.id === b)?.title.en ?? 'Page' }]
     case 'about':
       return [{ label: 'About' }]
     case 'journal':
@@ -306,8 +310,14 @@ function crumbsFor(pathname: string, search: string, state: ZmsState): Crumb[] {
       return [{ label: 'Journal' }, { label: 'Comments' }]
     case 'zaf': {
       const root = { label: 'ZAF library', to: '/zms/zaf/' }
-      if (b === 'sections') return [root, { label: c === 'new' ? 'New section' : (c ?? 'Section') }]
-      if (b === 'books') return [root, { label: `Book ${state.books.find((x) => x.slug === c)?.roman ?? ''}`.trim() }]
+      if (b === 'sections') {
+        const book = state.books.find((x) => x.sections.some((sec) => sec.id === c))
+        return book ? [root, { label: `Book ${book.roman}`, to: `/zms/zaf/books/${book.slug}/` }, { label: c! }] : [root, { label: 'New section' }]
+      }
+      if (b === 'books') {
+        const book = state.books.find((x) => x.slug === c)
+        return [root, { label: c === 'new' ? 'New book' : book ? `Book ${book.roman} · ${book.title.en}` : 'Book' }]
+      }
       if (b === 'releases') return [root, { label: 'Releases', to: '/zms/zaf/?tab=releases' }, { label: c === 'new' ? 'New release' : `Release ${state.releases.find((r) => r.id === c)?.version ?? ''}`.trim() }]
       return tab === 'releases' ? [{ label: 'ZAF library', to: '/zms/zaf/' }, { label: 'Releases' }] : [{ label: 'ZAF library' }]
     }
@@ -317,8 +327,6 @@ function crumbsFor(pathname: string, search: string, state: ZmsState): Crumb[] {
       const names: Record<string, string> = { 'page-views': 'Page views', countries: 'Countries', people: 'People with an email' }
       return b ? [{ label: 'Visitors', to: '/zms/visitors/' }, { label: names[b] ?? 'Visitors' }] : [{ label: 'Visitors' }]
     }
-    case 'media':
-      return [{ label: 'Media' }]
     case 'settings': {
       const names: Record<string, string> = { contact: 'Contact & social', seo: 'Search & sharing', account: 'Account', data: 'Data' }
       return tab && names[tab] ? [{ label: 'Settings', to: '/zms/settings/' }, { label: names[tab] }] : [{ label: 'Settings' }]
@@ -345,6 +353,33 @@ function Crumbs({ state }: { state: ZmsState }) {
         })}
       </ol>
     </nav>
+  )
+}
+
+/** Enters or leaves the browser's full-screen mode. */
+function FullscreenButton() {
+  const [full, setFull] = useState(false)
+  useEffect(() => {
+    const update = () => setFull(!!document.fullscreenElement)
+    document.addEventListener('fullscreenchange', update)
+    return () => document.removeEventListener('fullscreenchange', update)
+  }, [])
+  if (typeof document !== 'undefined' && !document.fullscreenEnabled) return null
+  const label = full ? 'Exit full screen' : 'Full screen'
+  return (
+    <button
+      type="button"
+      className="z-iconbtn zms-top__full"
+      aria-label={label}
+      title={label}
+      aria-pressed={full}
+      onClick={() => {
+        if (document.fullscreenElement) void document.exitFullscreen()
+        else void document.documentElement.requestFullscreen().catch(() => {})
+      }}
+    >
+      <Icon name={full ? 'minimize' : 'maximize'} size={18} />
+    </button>
   )
 }
 
@@ -376,8 +411,8 @@ function NewMenu() {
     ['edit-2', 'Journal article', 'Write and schedule a post', '/zms/journal/new/'],
     ['book', 'ZAF section', 'Add a section to a book', '/zms/zaf/sections/new/'],
     ['tag', 'ZAF release', 'Record a new library version', '/zms/zaf/releases/new/'],
+    ['folder', 'ZAF book', 'Start a new book', '/zms/zaf/books/new/'],
     ['briefcase', 'Expertise area', 'A new practice area', '/zms/expertise/new/'],
-    ['upload', 'Media', 'Upload an image', '/zms/media/?upload=1'],
   ]
   return (
     <div className="z-menu" ref={ref}>
@@ -444,7 +479,7 @@ function GlobalSearch() {
       for (const s of b.sections) if (match(s.id, s.title.en, s.title.fr)) out.push({ key: `s-${s.id}`, kind: 'ZAF section', icon: 'book', title: s.title.en, meta: s.id, to: `/zms/zaf/sections/${s.id}/` })
     for (const s of state.services) if (match(s.title.en, s.title.fr)) out.push({ key: `e-${s.slug}`, kind: 'Expertise', icon: 'briefcase', title: s.title.en, meta: `services/${s.slug}/`, to: `/zms/expertise/${s.slug}/` })
     for (const c of state.comments) if (match(c.name, c.email, c.text)) out.push({ key: `c-${c.id}`, kind: 'Comment', icon: 'message-circle', title: c.name, meta: c.text.slice(0, 60), to: `/zms/comments/?comment=${c.id}` })
-    for (const m of state.media) if (match(m.name, m.alt)) out.push({ key: `m-${m.id}`, kind: 'Media', icon: 'image', title: m.name, meta: m.alt, to: `/zms/media/?file=${encodeURIComponent(m.id)}` })
+    for (const b of state.books) if (match(b.title.en, b.title.fr, `book ${b.roman}`)) out.push({ key: `b-${b.slug}`, kind: 'ZAF book', icon: 'folder', title: `Book ${b.roman} · ${b.title.en}`, meta: `${b.sections.length} sections`, to: `/zms/zaf/books/${b.slug}/` })
     return out.slice(0, 8)
   }, [query, state])
 
