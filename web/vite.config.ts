@@ -20,6 +20,7 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     target: 'es2022',
-    cssCodeSplit: false,
+    // The site has one global stylesheet (imported in main.tsx); only the admin (ZMS) chunk adds its own CSS.
+    cssCodeSplit: true,
   },
 })

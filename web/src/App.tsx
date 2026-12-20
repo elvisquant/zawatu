@@ -1,4 +1,4 @@
-import { lazy } from 'react'
+import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router'
 import Layout from './Layout'
 import Home from './pages/Home'
@@ -21,6 +21,8 @@ const ZafChangelog = lazy(() => import('./pages/zaf/ZafChangelog'))
 const CaseStudy = lazy(() => import('./pages/zaf/CaseStudy'))
 const ReferenceStudy = lazy(() => import('./pages/zaf/ReferenceStudy'))
 const DossierChapter = lazy(() => import('./pages/zaf/DossierChapter'))
+// The admin (ZMS) is a separate client-only app, loaded only on /zms/ URLs.
+const ZmsApp = lazy(() => import('./zms/ZmsApp'))
 
 /** Page routes, mounted once per language (English at the root, French under /fr). */
 const pages = (
@@ -50,6 +52,14 @@ const pages = (
 export default function App() {
   return (
     <Routes>
+      <Route
+        path="/zms/*"
+        element={
+          <Suspense fallback={<div className="zms-boot" aria-busy="true" />}>
+            <ZmsApp />
+          </Suspense>
+        }
+      />
       <Route path="/fr" element={<Layout lang="fr" />}>
         {pages}
       </Route>

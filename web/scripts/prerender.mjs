@@ -15,7 +15,7 @@ const base = (process.env.SITE_BASE_PATH ?? '').replace(/\/+$/, '')
 const site = JSON.parse(await readFile(join(root, '..', 'content', 'site.json'), 'utf8'))
 const origin = (process.env.SITE_URL || site.url).replace(/\/+$/, '')
 
-const { render, routePaths } = await import(pathToFileURL(ssrEntry).href)
+const { render, routePaths, zmsPaths } = await import(pathToFileURL(ssrEntry).href)
 const template = await readFile(join(dist, 'index.html'), 'utf8')
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -103,6 +103,26 @@ for (const path of routes) {
   await write('404.html', page)
 }
 
+// ZMS (admin): client-only shells so /zms/login/ and the other screens load directly.
+// They are never indexed and are left out of the sitemap.
+const zms = zmsPaths()
+for (const path of zms) {
+  const page = template
+    .replace(/<title>[^<]*<\/title>\s*/, '')
+    .replace(
+      '<!--app-head-->',
+      [
+        '<title>ZMS — Zawatu</title>',
+        '<meta name="description" content="Zawatu Management System.">',
+        `<link rel="canonical" href="${esc(absolute('/zms/login/'))}">`,
+        '<meta name="robots" content="noindex,nofollow">',
+      ].join('\n    '),
+    )
+    .replace('<!--app-html-->', '')
+    .replace('<div id="root">', '<div id="root" data-client-render="true">')
+  await write(join(path, 'index.html'), page)
+}
+
 // Retired URLs from earlier editions keep working through redirect pages.
 const engineering = new Set(['requirements-before-stack', 'reliable-operational-data', 'dependable-deployment-process'])
 const articles = JSON.parse(await readFile(join(root, '..', 'content', 'articles_en.json'), 'utf8'))
@@ -144,7 +164,7 @@ const redirects = [
   ]),
   ...Object.entries(frenchOnly).map(([from, to]) => [`/fr/${from}`, `/fr/${to}`]),
 ]
-const known = new Set(routes)
+const known = new Set([...routes, ...zms])
 for (const [from, to] of redirects) {
   if (known.has(from)) throw new Error(`Redirect would overwrite a live page: ${from}`)
   const target = esc(base + to)
@@ -156,8 +176,8 @@ for (const [from, to] of redirects) {
 
 const urls = routes.map((p) => `<url><loc>${esc(absolute(p))}</loc></url>`).join('')
 await write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>\n`)
-await write('robots.txt', `User-agent: *\nAllow: /\nSitemap: ${absolute('/sitemap.xml')}\n`)
+await write('robots.txt', `User-agent: *\nAllow: /\nDisallow: /zms/\nSitemap: ${absolute('/sitemap.xml')}\n`)
 await write('.nojekyll', '')
 await rm(join(root, '.ssr'), { recursive: true, force: true })
 
-console.log(`Prerendered ${count} pages, 404.html and ${redirects.length} redirects into dist/ (base "${base || '/'}", origin ${origin}).`)
+console.log(`Prerendered ${count} pages, ${zms.length} ZMS shells, 404.html and ${redirects.length} redirects into dist/ (base "${base || '/'}", origin ${origin}).`)

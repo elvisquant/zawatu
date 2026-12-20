@@ -18,7 +18,9 @@ const app = (
   </StrictMode>
 )
 
-// Prerendered pages are hydrated. The dev server (empty root) and 404.html,
-// which GitHub Pages serves at any unknown URL, render on the client instead.
-if (container.firstElementChild && !container.dataset.clientRender) hydrateRoot(container, app)
+// Prerendered pages are hydrated. The dev server (empty root), 404.html (which
+// GitHub Pages serves at any unknown URL) and the admin (ZMS, client-only) render
+// on the client instead, whatever HTML the server fell back to.
+const isAdmin = window.location.pathname.startsWith(`${basename === '/' ? '' : basename}/zms/`)
+if (container.firstElementChild && !container.dataset.clientRender && !isAdmin) hydrateRoot(container, app)
 else createRoot(container).render(app)

@@ -5,6 +5,7 @@ import App from './App'
 import { HeadProvider, type HeadData, type HeadStore } from './lib/head'
 
 export { routePaths } from './paths'
+export { zmsPaths } from './zms/catalog'
 
 async function readStream(stream: NodeJS.ReadableStream): Promise<string> {
   const chunks: Buffer[] = []
