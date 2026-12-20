@@ -5871,14 +5871,80 @@ a.z-list__row:hover .z-list__title {
   grid-template-columns: 360px minmax(0, 1fr);
 }
 
-/* Dashboard */
-.z-hello h1 {
-  font-size: clamp(1.5rem, 1.2rem + 0.9vw, 1.9rem);
-  letter-spacing: -0.025em;
+/* Dashboard greeting: a card with the site's gradient */
+.z-hello {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 200px;
+  padding: clamp(24px, 3vw, 36px);
+  border: 1px solid var(--z-line);
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(26, 26, 24, 0.04), 0 24px 48px -36px rgba(40, 45, 35, 0.35);
 }
 
-.z-hello p {
-  margin: 4px 0 0;
+.z-hello__band {
+  position: absolute;
+  z-index: -1;
+  inset: -40% -6% -40% 38%;
+  overflow: hidden;
+  transform: skewX(-16deg);
+  transform-origin: bottom left;
+  background: linear-gradient(115deg, #76885b 0%, #a9c47f 38%, #ffb27a 68%, #e9efd9 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.55) 22%, #000 60%);
+  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.55) 22%, #000 60%);
+}
+
+.z-hello__copy {
+  position: relative;
+  max-width: 560px;
+}
+
+.z-hello__date {
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--accent);
+}
+
+.z-hello__title {
+  font-size: clamp(1.75rem, 1.3rem + 1.3vw, 2.4rem);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  color: var(--dark);
+}
+
+.z-hello__text {
+  margin: 10px 0 0;
+  font-size: 0.98rem;
+  color: #45453f;
+}
+
+.z-hello__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+@media (max-width: 720px) {
+  /* On phones the gradient is a strip along the bottom, clear of the text and buttons */
+  .z-hello__band {
+    inset: auto -10% -46px -10%;
+    height: 120px;
+    transform: skewY(-6deg);
+    -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.45) 0%, #000 60%);
+    mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.45) 0%, #000 60%);
+  }
+  .z-hello {
+    padding-bottom: 92px;
+  }
+}
+
+.z-allclear svg {
+  flex: none;
 }
 
 .z-todo {

@@ -2,7 +2,8 @@ import { Link } from 'react-router'
 import { useSession } from '../auth'
 import { sampleTraffic } from '../sample'
 import { useStore } from '../store'
-import { Card, Icon, useTitle } from '../ui'
+import { StripeGradient } from '../../components/StripeGradient'
+import { Btn, Card, Icon, siteUrl, useTitle } from '../ui'
 
 function greeting() {
   const h = new Date().getHours()
@@ -37,12 +38,32 @@ export default function Overview() {
 
   return (
     <div className="z-page">
-      <header className="z-hello">
-        <h1>
-          {greeting()}, {firstName}.
-        </h1>
-        <p className="z-muted">{pending.length ? `${pending.length} ${pending.length === 1 ? 'comment is' : 'comments are'} waiting for your reply.` : 'Everything is up to date.'}</p>
-      </header>
+      <section className="z-hello" aria-labelledby="z-hello-title">
+        <div className="z-hello__band" aria-hidden="true">
+          <StripeGradient className="s-hero__canvas" />
+        </div>
+        <div className="z-hello__copy">
+          <p className="z-hello__date">{new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())}</p>
+          <h1 id="z-hello-title" className="z-hello__title">
+            {greeting()}, {firstName}.
+          </h1>
+          <p className="z-hello__text">{pending.length ? `${pending.length} ${pending.length === 1 ? 'comment is' : 'comments are'} waiting for your reply.` : 'Everything is up to date.'}</p>
+          <div className="z-hello__actions">
+            {pending.length > 0 ? (
+              <Btn variant="primary" icon="message-circle" to="/zms/comments/">
+                Review comments
+              </Btn>
+            ) : (
+              <Btn variant="primary" icon="edit-2" to="/zms/journal/new/">
+                Write an article
+              </Btn>
+            )}
+            <Btn icon="external-link" href={siteUrl('')}>
+              Open zawatu.com
+            </Btn>
+          </div>
+        </div>
+      </section>
 
       <div className="z-stats">
         {stats.map((s) => (
