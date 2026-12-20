@@ -253,7 +253,8 @@ function MediaDetails({ item, onClose }: { item: MediaItem; onClose: () => void 
           {!item.builtIn && (
             <ConfirmButton
               size="sm"
-              confirm={usedIn.length ? `Delete (used ${usedIn.length}×)` : 'Confirm delete'}
+              title={`Delete ${item.name}?`}
+              text={usedIn.length ? `It is used in ${usedIn.length} place(s); those will show no image.` : 'The file is removed from the media library.'}
               onConfirm={() => {
                 commit((s) => ({ ...s, media: s.media.filter((m) => m.id !== item.id) }), { area: 'media', action: 'Deleted', target: item.name })
                 if (item.src.startsWith('blob:')) URL.revokeObjectURL(item.src)

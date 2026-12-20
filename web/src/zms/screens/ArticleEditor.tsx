@@ -292,6 +292,8 @@ function ArticleEditor({ id }: { id?: string }) {
               <div className="z-dangerrow">
                 <p className="z-muted z-small">Remove this article in both languages.</p>
                 <ConfirmButton
+                  title="Delete this article?"
+                  text="It is removed in both languages, together with its comments."
                   onConfirm={() => {
                     commit((s) => ({ ...s, articles: s.articles.filter((a) => a.id !== draft.id), comments: s.comments.filter((c) => c.articleId !== draft.id) }), {
                       area: 'journal',

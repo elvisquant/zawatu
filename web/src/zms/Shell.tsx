@@ -1,48 +1,111 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
-import { Logo } from '../components/Logo'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { Logo, Symbol } from '../components/Logo'
+import { useAlert } from './alert'
 import { signOut, useSession } from './auth'
 import { useStore } from './store'
+import type { ZmsState } from './types'
 import { Btn, cx, Icon, siteUrl } from './ui'
 
-type FeatherName = string
-
-interface NavEntry {
+interface NavLeaf {
   to: string
   label: string
-  icon: FeatherName
+  icon: string
   end?: boolean
   count?: number
+}
+
+interface NavGroup {
+  id: string
+  label: string
+  icon: string
+  /** Paths that belong to the group, for its active state. */
+  match: string[]
+  children: NavLeaf[]
+}
+
+type NavNode = NavLeaf | NavGroup
+const isGroup = (n: NavNode): n is NavGroup => 'children' in n
+
+const SIDEBAR_KEY = 'zms:sidebar'
+
+/** Signs out after a confirmation, then reports it. */
+export function useSignOut() {
+  const alert = useAlert()
+  const navigate = useNavigate()
+  return useCallback(async () => {
+    if (!(await alert.confirm({ title: 'Sign out?', text: 'You will need your email and password to come back.', confirmText: 'Yes, sign out' }))) return
+    signOut()
+    navigate('/zms/login/', { replace: true })
+    void alert.success('Signed out', 'See you soon.')
+  }, [alert, navigate])
 }
 
 export function Shell() {
   const { state, storageError } = useStore()
   const session = useSession()
   const location = useLocation()
-  const navigate = useNavigate()
-  const [menuOpen, setMenuOpen] = useState(false)
+  const logout = useSignOut()
+  const [drawer, setDrawer] = useState(false)
+  const [collapsed, setCollapsed] = useState(() => typeof localStorage !== 'undefined' && localStorage.getItem(SIDEBAR_KEY) === 'collapsed')
 
-  useEffect(() => setMenuOpen(false), [location.pathname])
   useEffect(() => {
-    document.querySelector('.zms-main')?.scrollTo?.(0, 0)
+    setDrawer(false)
+    // Newer browsers return a promise from scrollTo, so it must not be the effect's return value.
     window.scrollTo(0, 0)
   }, [location.pathname])
 
+  const toggleSidebar = () => {
+    if (window.matchMedia('(max-width: 960px)').matches) {
+      setDrawer((d) => !d)
+      return
+    }
+    setCollapsed((c) => {
+      localStorage.setItem(SIDEBAR_KEY, c ? 'open' : 'collapsed')
+      return !c
+    })
+  }
+
   const pending = state.comments.filter((c) => c.status === 'pending').length
-  const groups: { label?: string; items: NavEntry[] }[] = [
+  const sections: { label?: string; items: NavNode[] }[] = [
     { items: [{ to: '/zms/', label: 'Overview', icon: 'home', end: true }] },
     {
       label: 'Content',
       items: [
         { to: '/zms/pages/', label: 'Pages', icon: 'file' },
         { to: '/zms/about/', label: 'About', icon: 'user' },
-        { to: '/zms/journal/', label: 'Journal', icon: 'edit-2' },
-        { to: '/zms/comments/', label: 'Comments', icon: 'message-circle', count: pending || undefined },
+        {
+          id: 'journal',
+          label: 'Journal',
+          icon: 'edit-2',
+          match: ['/zms/journal/', '/zms/comments/'],
+          children: [
+            { to: '/zms/journal/', label: 'Articles', icon: 'file-text' },
+            { to: '/zms/comments/', label: 'Comments', icon: 'message-circle', count: pending || undefined },
+          ],
+        },
         { to: '/zms/zaf/', label: 'ZAF library', icon: 'book' },
         { to: '/zms/expertise/', label: 'Expertise', icon: 'briefcase' },
       ],
     },
-    { label: 'Audience', items: [{ to: '/zms/visitors/', label: 'Visitors', icon: 'bar-chart-2' }] },
+    {
+      label: 'Audience',
+      items: [
+        {
+          id: 'visitors',
+          label: 'Visitors',
+          icon: 'bar-chart-2',
+          match: ['/zms/visitors/'],
+          children: [
+            { to: '/zms/visitors/', label: 'Visitors', icon: 'users', end: true },
+            { to: '/zms/visitors/page-views/', label: 'Page views', icon: 'eye' },
+            { to: '/zms/visitors/countries/', label: 'Countries', icon: 'globe' },
+            { to: '/zms/visitors/people/', label: 'People with an email', icon: 'mail' },
+          ],
+        },
+      ],
+    },
     {
       label: 'Site',
       items: [
@@ -60,45 +123,39 @@ export function Shell() {
     .join('')
     .toUpperCase()
 
-  const logout = () => {
-    signOut()
-    navigate('/zms/login/', { replace: true })
-  }
-
   return (
-    <div className={cx('zms-shell', menuOpen && 'is-menu-open')}>
+    <div className={cx('zms-shell', collapsed && 'is-collapsed', drawer && 'is-menu-open')}>
       <aside className="zms-side" aria-label="ZMS">
         <div className="zms-side__brand">
           <NavLink to="/zms/" className="zms-brand" aria-label="ZMS overview">
-            <Logo height={24} />
+            <span className="zms-brand__full">
+              <Logo height={24} />
+            </span>
+            <span className="zms-brand__mark">
+              <Symbol size={24} />
+            </span>
             <span className="zms-brand__tag">ZMS</span>
           </NavLink>
-          <button type="button" className="z-iconbtn zms-side__close" onClick={() => setMenuOpen(false)} aria-label="Close menu">
+          <button type="button" className="z-iconbtn zms-side__close" onClick={() => setDrawer(false)} aria-label="Close menu">
             <Icon name="x" size={18} />
           </button>
         </div>
         <nav className="zms-nav">
-          {groups.map((g, i) => (
+          {sections.map((section, i) => (
             <div key={i} className="zms-nav__group">
-              {g.label && <p className="zms-nav__label">{g.label}</p>}
+              {section.label && <p className="zms-nav__label">{section.label}</p>}
               <ul>
-                {g.items.map((item) => (
-                  <li key={item.to}>
-                    <NavLink to={item.to} end={item.end} className={({ isActive }) => cx('zms-nav__link', isActive && 'is-active')}>
-                      <Icon name={item.icon} size={17} />
-                      <span>{item.label}</span>
-                      {item.count != null && <span className="zms-nav__count">{item.count}</span>}
-                    </NavLink>
-                  </li>
+                {section.items.map((item) => (
+                  <li key={isGroup(item) ? item.id : item.to}>{isGroup(item) ? <Group group={item} collapsed={collapsed} /> : <Leaf item={item} collapsed={collapsed} />}</li>
                 ))}
               </ul>
             </div>
           ))}
         </nav>
         <div className="zms-side__foot">
-          <a className="zms-nav__link" href={siteUrl('')} target="_blank" rel="noopener noreferrer">
+          <a className="zms-nav__link" href={siteUrl('')} target="_blank" rel="noopener noreferrer" data-tip="View zawatu.com">
             <Icon name="external-link" size={17} />
-            <span>View zawatu.com</span>
+            <span className="zms-nav__text">View zawatu.com</span>
           </a>
           <div className="zms-account">
             <span className="zms-avatar" aria-hidden="true">
@@ -108,26 +165,24 @@ export function Shell() {
               <strong>{name}</strong>
               <span>{session?.email}</span>
             </span>
-            <button type="button" className="z-iconbtn" onClick={logout} aria-label="Sign out" title="Sign out">
+            <button type="button" className="z-iconbtn zms-account__out" onClick={logout} aria-label="Sign out" title="Sign out">
               <Icon name="log-out" size={16} />
             </button>
           </div>
         </div>
       </aside>
-      <button type="button" className="zms-scrim" aria-label="Close menu" tabIndex={-1} onClick={() => setMenuOpen(false)} />
+      <button type="button" className="zms-scrim" aria-label="Close menu" tabIndex={-1} onClick={() => setDrawer(false)} />
 
       <div className="zms-body">
         <header className="zms-top">
-          <button type="button" className="z-iconbtn zms-top__menu" onClick={() => setMenuOpen(true)} aria-label="Open menu">
-            <Icon name="menu" size={19} />
+          <button type="button" className="z-iconbtn zms-top__toggle" onClick={toggleSidebar} aria-label={collapsed ? 'Expand the sidebar' : 'Collapse the sidebar'} title={collapsed ? 'Expand the sidebar' : 'Collapse the sidebar'} aria-expanded={!collapsed}>
+            <Icon name="sidebar" size={19} />
           </button>
-          <GlobalSearch />
+          <span className="zms-top__sep" aria-hidden="true" />
+          <Crumbs state={state} />
           <div className="zms-top__actions">
-            <Btn variant="ghost" icon="external-link" href={siteUrl('')} className="zms-top__site">
-              View site
-            </Btn>
+            <GlobalSearch />
             <NewMenu />
-            <AccountMenu initials={initials} name={name} onLogout={logout} />
           </div>
         </header>
 
@@ -143,6 +198,153 @@ export function Shell() {
         </main>
       </div>
     </div>
+  )
+}
+
+function Leaf({ item, collapsed, nested }: { item: NavLeaf; collapsed: boolean; nested?: boolean }) {
+  return (
+    <NavLink to={item.to} end={item.end} className={({ isActive }) => cx('zms-nav__link', nested && 'zms-nav__link--child', isActive && 'is-active')} data-tip={collapsed ? item.label : undefined} aria-label={collapsed ? item.label : undefined}>
+      <Icon name={item.icon} size={nested ? 15 : 17} />
+      <span className="zms-nav__text">{item.label}</span>
+      {item.count != null && <span className="zms-nav__count">{item.count}</span>}
+    </NavLink>
+  )
+}
+
+/** A dropdown in the sidebar. Collapsed, it opens as a small menu beside the icon. */
+function Group({ group, collapsed }: { group: NavGroup; collapsed: boolean }) {
+  const { pathname } = useLocation()
+  const inside = group.match.some((m) => pathname.startsWith(m))
+  const [open, setOpen] = useState(inside)
+  const [flyout, setFlyout] = useState<DOMRect | null>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const count = group.children.reduce((n, c) => n + (c.count ?? 0), 0)
+
+  useEffect(() => {
+    if (inside) setOpen(true)
+    setFlyout(null)
+  }, [pathname, inside])
+
+  useEffect(() => {
+    if (!flyout) return
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !(e.target as Element).closest?.('.zms-flyout, .zms-nav__parent')) setFlyout(null)
+    }
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', close)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', close)
+    }
+  }, [flyout])
+
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        className={cx('zms-nav__link zms-nav__parent', inside && 'is-inside', open && !collapsed && 'is-open')}
+        aria-expanded={collapsed ? !!flyout : open}
+        data-tip={collapsed && !flyout ? group.label : undefined}
+        aria-label={collapsed ? group.label : undefined}
+        onClick={() => (collapsed ? setFlyout((f) => (f ? null : button.current!.getBoundingClientRect())) : setOpen((o) => !o))}
+      >
+        <Icon name={group.icon} size={17} />
+        <span className="zms-nav__text">{group.label}</span>
+        {count > 0 && (collapsed || !open) && <span className="zms-nav__count">{count}</span>}
+        <Icon name="chevron-right" size={15} className="zms-nav__chevron" />
+      </button>
+      {open && !collapsed && (
+        <ul className="zms-nav__children">
+          {group.children.map((c) => (
+            <li key={c.to}>
+              <Leaf item={c} collapsed={false} nested />
+            </li>
+          ))}
+        </ul>
+      )}
+      {collapsed &&
+        flyout &&
+        createPortal(
+          <div className="zms-flyout" style={{ top: flyout.top, left: flyout.right + 10 }} role="menu" aria-label={group.label}>
+            <p className="zms-flyout__title">{group.label}</p>
+            {group.children.map((c) => (
+              <NavLink key={c.to} to={c.to} end={c.end} role="menuitem" className={({ isActive }) => cx('zms-flyout__link', isActive && 'is-active')}>
+                <Icon name={c.icon} size={15} />
+                <span>{c.label}</span>
+                {c.count != null && <span className="zms-nav__count">{c.count}</span>}
+              </NavLink>
+            ))}
+          </div>,
+          document.body,
+        )}
+    </>
+  )
+}
+
+interface Crumb {
+  label: string
+  to?: string
+}
+
+/** The name of the current page, with its parent section. */
+function crumbsFor(pathname: string, search: string, state: ZmsState): Crumb[] {
+  const parts = pathname.replace(/^\/zms\/?/, '').split('/').filter(Boolean)
+  const [a, b, c] = parts
+  const tab = new URLSearchParams(search).get('tab')
+  switch (a) {
+    case undefined:
+      return [{ label: 'Overview' }]
+    case 'pages':
+      return b ? [{ label: 'Pages', to: '/zms/pages/' }, { label: state.pages.find((p) => p.id === b)?.title.en ?? 'Page' }] : [{ label: 'Pages' }]
+    case 'about':
+      return [{ label: 'About' }]
+    case 'journal':
+      if (!b) return [{ label: 'Journal' }, { label: 'Articles' }]
+      return [{ label: 'Journal' }, { label: 'Articles', to: '/zms/journal/' }, { label: b === 'new' ? 'New article' : state.articles.find((x) => x.id === b)?.title.en || 'Article' }]
+    case 'comments':
+      return [{ label: 'Journal' }, { label: 'Comments' }]
+    case 'zaf': {
+      const root = { label: 'ZAF library', to: '/zms/zaf/' }
+      if (b === 'sections') return [root, { label: c === 'new' ? 'New section' : (c ?? 'Section') }]
+      if (b === 'books') return [root, { label: `Book ${state.books.find((x) => x.slug === c)?.roman ?? ''}`.trim() }]
+      if (b === 'releases') return [root, { label: 'Releases', to: '/zms/zaf/?tab=releases' }, { label: c === 'new' ? 'New release' : `Release ${state.releases.find((r) => r.id === c)?.version ?? ''}`.trim() }]
+      return tab === 'releases' ? [{ label: 'ZAF library', to: '/zms/zaf/' }, { label: 'Releases' }] : [{ label: 'ZAF library' }]
+    }
+    case 'expertise':
+      return b ? [{ label: 'Expertise', to: '/zms/expertise/' }, { label: b === 'new' ? 'New area' : state.services.find((s) => s.slug === b)?.title.en ?? 'Area' }] : [{ label: 'Expertise' }]
+    case 'visitors': {
+      const names: Record<string, string> = { 'page-views': 'Page views', countries: 'Countries', people: 'People with an email' }
+      return b ? [{ label: 'Visitors', to: '/zms/visitors/' }, { label: names[b] ?? 'Visitors' }] : [{ label: 'Visitors' }]
+    }
+    case 'media':
+      return [{ label: 'Media' }]
+    case 'settings': {
+      const names: Record<string, string> = { contact: 'Contact & social', seo: 'Search & sharing', account: 'Account', data: 'Data' }
+      return tab && names[tab] ? [{ label: 'Settings', to: '/zms/settings/' }, { label: names[tab] }] : [{ label: 'Settings' }]
+    }
+    default:
+      return [{ label: 'Not found' }]
+  }
+}
+
+function Crumbs({ state }: { state: ZmsState }) {
+  const { pathname, search } = useLocation()
+  const crumbs = crumbsFor(pathname, search, state)
+  return (
+    <nav className="zms-crumbs" aria-label="You are here">
+      <ol>
+        {crumbs.map((c, i) => {
+          const last = i === crumbs.length - 1
+          return (
+            <li key={`${c.label}-${i}`} className={cx(last && 'is-current')}>
+              {c.to && !last ? <Link to={c.to}>{c.label}</Link> : <span aria-current={last ? 'page' : undefined}>{c.label}</span>}
+              {!last && <Icon name="chevron-right" size={14} />}
+            </li>
+          )
+        })}
+      </ol>
+    </nav>
   )
 }
 
@@ -170,7 +372,7 @@ function NewMenu() {
     setOpen(false)
     navigate(to)
   }
-  const items: [FeatherName, string, string, string][] = [
+  const items: [string, string, string, string][] = [
     ['edit-2', 'Journal article', 'Write and schedule a post', '/zms/journal/new/'],
     ['book', 'ZAF section', 'Add a section to a book', '/zms/zaf/sections/new/'],
     ['tag', 'ZAF release', 'Record a new library version', '/zms/zaf/releases/new/'],
@@ -201,44 +403,10 @@ function NewMenu() {
   )
 }
 
-function AccountMenu({ initials, name, onLogout }: { initials: string; name: string; onLogout: () => void }) {
-  const [open, setOpen] = useState(false)
-  const navigate = useNavigate()
-  const ref = useClickOutside(open, () => setOpen(false))
-  return (
-    <div className="z-menu" ref={ref}>
-      <button type="button" className="zms-avatar zms-avatar--btn" onClick={() => setOpen((o) => !o)} aria-label={`Account: ${name}`} aria-expanded={open} aria-haspopup="menu">
-        {initials}
-      </button>
-      {open && (
-        <div className="z-menu__panel z-menu__panel--small" role="menu">
-          <p className="z-menu__who">{name}</p>
-          <button
-            type="button"
-            role="menuitem"
-            className="z-menu__item z-menu__item--compact"
-            onClick={() => {
-              setOpen(false)
-              navigate('/zms/settings/?tab=account')
-            }}
-          >
-            <Icon name="user" size={15} />
-            Account settings
-          </button>
-          <button type="button" role="menuitem" className="z-menu__item z-menu__item--compact" onClick={onLogout}>
-            <Icon name="log-out" size={15} />
-            Sign out
-          </button>
-        </div>
-      )}
-    </div>
-  )
-}
-
 interface SearchHit {
   key: string
   kind: string
-  icon: FeatherName
+  icon: string
   title: string
   meta: string
   to: string
@@ -296,7 +464,7 @@ function GlobalSearch() {
           ref={input}
           type="search"
           value={query}
-          placeholder="Search pages, articles, ZAF sections…"
+          placeholder="Search…"
           aria-label="Search ZMS"
           aria-expanded={open && hits.length > 0}
           aria-controls="zms-search-results"

@@ -1,7 +1,5 @@
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useId,
   useState,
@@ -13,6 +11,7 @@ import {
 } from 'react'
 import { Link } from 'react-router'
 import { cx } from '../components/ui'
+import { useAlert } from './alert'
 import { ZIcon as FeatherIcon } from './icons'
 import { asset } from '../lib/assets'
 import type { ArticleStatus, Lang, PageStatus, Status } from './types'
@@ -319,44 +318,42 @@ export function SearchInput({ value, onChange, placeholder }: { value: string; o
 
 /* ---------- Confirmation ---------- */
 
-/** A destructive action in two steps, in place: the first click asks, the second confirms. */
-export function ConfirmButton({ label = 'Delete', confirm = 'Confirm delete', onConfirm, size = 'md', icon = 'trash-2' }: { label?: string; confirm?: string; onConfirm: () => void; size?: 'sm' | 'md'; icon?: string }) {
-  const [asking, setAsking] = useState(false)
-  useEffect(() => {
-    if (!asking) return
-    const t = window.setTimeout(() => setAsking(false), 5000)
-    return () => window.clearTimeout(t)
-  }, [asking])
-  if (!asking)
-    return (
-      <Btn variant="danger" size={size} icon={icon} onClick={() => setAsking(true)}>
-        {label}
-      </Btn>
-    )
+/** A destructive action: asks in a confirmation dialog, then runs. */
+export function ConfirmButton({
+  label = 'Delete',
+  title = 'Delete this item?',
+  text = 'This cannot be undone.',
+  confirm = 'Yes, delete',
+  onConfirm,
+  size = 'md',
+  icon = 'trash-2',
+}: {
+  label?: string
+  title?: string
+  text?: string
+  confirm?: string
+  onConfirm: () => void
+  size?: 'sm' | 'md'
+  icon?: string
+}) {
+  const alert = useAlert()
   return (
-    <span className="z-confirm" role="group" aria-label={confirm}>
-      <Btn variant="ghost" size={size} onClick={() => setAsking(false)}>
-        Cancel
-      </Btn>
-      <Btn
-        variant="danger"
-        size={size}
-        icon="alert-triangle"
-        className="z-btn--danger-solid"
-        onClick={() => {
-          setAsking(false)
-          onConfirm()
-        }}
-        autoFocus
-      >
-        {confirm}
-      </Btn>
-    </span>
+    <Btn
+      variant="danger"
+      size={size}
+      icon={icon}
+      onClick={async () => {
+        if (await alert.confirm({ title, text, confirmText: confirm, danger: true })) onConfirm()
+      }}
+    >
+      {label}
+    </Btn>
   )
 }
 
 /** Sticky bar shown while an editor has unsaved changes. */
 export function SaveBar({ dirty, onDiscard, onSave, saveLabel = 'Save changes' }: { dirty: boolean; onDiscard: () => void; onSave: () => void; saveLabel?: string }) {
+  const alert = useAlert()
   useEffect(() => {
     if (!dirty) return
     const warn = (e: BeforeUnloadEvent) => e.preventDefault()
@@ -371,7 +368,15 @@ export function SaveBar({ dirty, onDiscard, onSave, saveLabel = 'Save changes' }
         Unsaved changes
       </span>
       <div className="z-savebar__actions">
-        <Btn variant="ghost" onClick={onDiscard}>
+        <Btn
+          variant="ghost"
+          onClick={async () => {
+            if (await alert.confirm({ title: 'Discard your changes?', text: 'Everything since your last save will be lost.', confirmText: 'Yes, discard', danger: true })) {
+              onDiscard()
+              void alert.info('Changes discarded')
+            }
+          }}
+        >
           Discard
         </Btn>
         <Btn variant="primary" icon="check" onClick={onSave}>
@@ -382,39 +387,21 @@ export function SaveBar({ dirty, onDiscard, onSave, saveLabel = 'Save changes' }
   )
 }
 
-/* ---------- Toasts ---------- */
+/* ---------- Notifications ---------- */
 
-interface Toast {
-  id: number
-  text: string
-  tone: 'success' | 'error' | 'info'
-}
-
-const ToastContext = createContext<(text: string, tone?: Toast['tone']) => void>(() => {})
-
-export function ToastProvider({ children }: { children: ReactNode }) {
-  const [toasts, setToasts] = useState<Toast[]>([])
-  const push = useCallback((text: string, tone: Toast['tone'] = 'success') => {
-    const id = Date.now() + Math.random()
-    setToasts((t) => [...t.slice(-2), { id, text, tone }])
-    window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3200)
-  }, [])
-  return (
-    <ToastContext.Provider value={push}>
-      {children}
-      <div className="z-toasts" role="status" aria-live="polite">
-        {toasts.map((t) => (
-          <div key={t.id} className={cx('z-toast', `z-toast--${t.tone}`)}>
-            <FeatherIcon name={t.tone === 'error' ? 'alert-triangle' : t.tone === 'info' ? 'info' : 'check-circle'} size={16} />
-            {t.text}
-          </div>
-        ))}
-      </div>
-    </ToastContext.Provider>
+/**
+ * Reports the result of an action in a SweetAlert-style dialog that closes on
+ * its own. Errors stay open until dismissed.
+ */
+export function useToast() {
+  const alert = useAlert()
+  return useCallback(
+    (text: string, tone: 'success' | 'error' | 'info' = 'success') => {
+      void (tone === 'error' ? alert.error(text) : tone === 'info' ? alert.info(text) : alert.success(text))
+    },
+    [alert],
   )
 }
-
-export const useToast = () => useContext(ToastContext)
 
 /** Tracks a working copy of a value and whether it differs from the saved one. */
 export function useDraft<T>(saved: T | undefined) {

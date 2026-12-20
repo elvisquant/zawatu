@@ -36,6 +36,9 @@ export const ZMS_SCREENS = [
   'expertise/',
   'expertise/new/',
   'visitors/',
+  'visitors/page-views/',
+  'visitors/countries/',
+  'visitors/people/',
   'media/',
   'settings/',
 ]

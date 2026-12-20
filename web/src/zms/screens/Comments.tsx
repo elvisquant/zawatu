@@ -222,6 +222,8 @@ function CommentCard({ comment: c, articleTitle, focused }: { comment: Comment; 
         <span className="z-ml-auto">
           <ConfirmButton
             size="sm"
+            title="Delete this comment?"
+            text={`${c.name}'s comment${c.replies.length ? ' and your reply' : ''} will be removed.`}
             onConfirm={() => {
               commit((s) => ({ ...s, comments: s.comments.filter((x) => x.id !== c.id) }), { area: 'comments', action: 'Deleted comment from', target: c.name })
               toast('Comment deleted')

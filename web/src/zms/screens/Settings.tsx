@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
-import { signOut, useSession } from '../auth'
+import { useSearchParams } from 'react-router'
+import { useSession } from '../auth'
+import { useSignOut } from '../Shell'
 import { useStore } from '../store'
 import type { Lang, Settings as SettingsData } from '../types'
 import { Badge, Btn, Card, ConfirmButton, Icon, Input, LangTabs, PageHead, SaveBar, Select, Tabs, TextArea, formatDay, mediaUrl, relativeTime, useDraft, useTitle, useToast } from '../ui'
@@ -134,7 +135,7 @@ export default function Settings() {
 
 function AccountTab({ draft, set }: { draft: SettingsData; set: <K extends keyof SettingsData>(key: K, value: SettingsData[K]) => void }) {
   const session = useSession()
-  const navigate = useNavigate()
+  const logout = useSignOut()
   const initials = draft.account.name
     .split(/\s+/)
     .map((p) => p[0])
@@ -189,10 +190,7 @@ function AccountTab({ draft, set }: { draft: SettingsData; set: <K extends keyof
           )}
           <Btn
             icon="log-out"
-            onClick={() => {
-              signOut()
-              navigate('/zms/login/', { replace: true })
-            }}
+            onClick={logout}
           >
             Sign out
           </Btn>
@@ -272,7 +270,9 @@ function DataTab() {
           <ConfirmButton
             label="Reset"
             icon="rotate-ccw"
-            confirm="Confirm reset"
+            title="Reset the workspace?"
+            text="All edits made in this browser are replaced by the live site content. Export first to keep them."
+            confirm="Yes, reset"
             onConfirm={() => {
               reset()
               toast('Workspace reset to the live content')

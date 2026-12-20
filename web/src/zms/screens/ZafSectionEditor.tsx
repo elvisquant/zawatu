@@ -117,6 +117,8 @@ function ZafSectionEditor({ id }: { id?: string }) {
           <div className="z-dangerrow">
             <p className="z-muted z-small">Remove this section from Book {book.roman}.</p>
             <ConfirmButton
+              title={`Delete ${form.id}?`}
+              text={`The section is removed from Book ${book.roman}.`}
               onConfirm={() => {
                 commit((s) => ({ ...s, books: s.books.map((b) => (b.slug === book.slug ? { ...b, sections: b.sections.filter((x) => x.id !== section!.id) } : b)) }), { area: 'zaf', action: 'Deleted section', target: form.id })
                 toast(`Deleted ${form.id}`)

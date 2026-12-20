@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { Logo } from '../../components/Logo'
 import { StripeGradient } from '../../components/StripeGradient'
+import { useAlert } from '../alert'
 import { signIn, useSession } from '../auth'
 import { Icon, siteUrl, useTitle } from '../ui'
 
@@ -14,6 +15,7 @@ export default function Login() {
   useTitle('Sign in')
   const session = useSession()
   const navigate = useNavigate()
+  const alert = useAlert()
   const [params] = useSearchParams()
   const next = safeNext(params.get('next'))
   const [email, setEmail] = useState('')
@@ -35,11 +37,14 @@ export default function Login() {
     }
     setBusy(true)
     try {
-      await signIn(email, password, remember)
+      const session = await signIn(email, password, remember)
       navigate(next, { replace: true })
+      void alert.success(`Welcome back, ${session.name.split(' ')[0]}`, 'You are signed in to ZMS.')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Sign-in failed.')
+      const message = err instanceof Error ? err.message : 'Sign-in failed.'
+      setError(message)
       setBusy(false)
+      void alert.error('Sign-in failed', message)
     }
   }
 

@@ -4,7 +4,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router'
 import { useSession } from './auth'
 import { Shell } from './Shell'
 import { ZmsStoreProvider } from './store'
-import { ToastProvider } from './ui'
+import { AlertProvider } from './alert'
 import About from './screens/About'
 import ArticleEditor from './screens/ArticleEditor'
 import Comments from './screens/Comments'
@@ -17,7 +17,7 @@ import Overview from './screens/Overview'
 import PageEditor from './screens/PageEditor'
 import Pages from './screens/Pages'
 import Settings from './screens/Settings'
-import Visitors from './screens/Visitors'
+import Visitors, { Countries, PageViews, People } from './screens/Visitors'
 import Zaf from './screens/Zaf'
 import ZafBookEditor from './screens/ZafBookEditor'
 import ZafReleaseEditor from './screens/ZafReleaseEditor'
@@ -52,7 +52,7 @@ export default function ZmsApp() {
   useNoIndex()
   return (
     <div className="zms">
-      <ToastProvider>
+      <AlertProvider>
         <Routes>
           <Route path="login" element={<Login />} />
           <Route
@@ -79,12 +79,15 @@ export default function ZmsApp() {
             <Route path="expertise" element={<Expertise />} />
             <Route path="expertise/:slug" element={<ExpertiseEditor />} />
             <Route path="visitors" element={<Visitors />} />
+            <Route path="visitors/page-views" element={<PageViews />} />
+            <Route path="visitors/countries" element={<Countries />} />
+            <Route path="visitors/people" element={<People />} />
             <Route path="media" element={<Media />} />
             <Route path="settings" element={<Settings />} />
             <Route path="*" element={<ZmsNotFound />} />
           </Route>
         </Routes>
-      </ToastProvider>
+      </AlertProvider>
     </div>
   )
 }

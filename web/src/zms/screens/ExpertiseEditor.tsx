@@ -132,6 +132,8 @@ function ExpertiseEditor({ slug }: { slug?: string }) {
           <div className="z-dangerrow">
             <p className="z-muted z-small">Remove this expertise area and its detail page.</p>
             <ConfirmButton
+              title="Delete this expertise area?"
+              text="The area and its detail page are removed."
               onConfirm={() => {
                 commit((s) => ({ ...s, services: s.services.filter((x) => x.slug !== service!.slug) }), { area: 'expertise', action: 'Deleted expertise area', target: form.title.en })
                 toast('Expertise area deleted')

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 import { plain } from '../../components/ui'
+import { useAlert } from '../alert'
 import { IconPicker } from '../icons'
 import { ImageField } from '../MediaPicker'
 import { BLOCK_META, PagePreview } from '../preview'
@@ -65,7 +66,7 @@ function PageEditor({ id }: { id?: string }) {
   const [selected, setSelected] = useState<string | null>(saved?.sections[0]?.id ?? null)
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop')
   const [adding, setAdding] = useState(false)
-  const [removing, setRemoving] = useState<string | null>(null)
+  const alert = useAlert()
   useTitle(saved ? `Edit · ${saved.title.en}` : 'Page not found')
 
   const save = (status?: PageStatus) => {
@@ -130,6 +131,7 @@ function PageEditor({ id }: { id?: string }) {
     setBlocks((bs) => [...bs, block])
     setSelected(block.id)
     setAdding(false)
+    void alert.success(`${BLOCK_META[type].label} section added`, 'Edit it, then save the page.')
   }
 
   const url = `zawatu.com/${lang === 'fr' ? 'fr/' : ''}${draft.path}`
@@ -221,33 +223,19 @@ function PageEditor({ id }: { id?: string }) {
                         </span>
                         <Icon name={open ? 'chevron-up' : 'chevron-down'} size={15} />
                       </button>
-                      {removing === b.id ? (
-                        <div className="z-block__confirm">
-                          <Btn size="sm" variant="ghost" onClick={() => setRemoving(null)}>
-                            Cancel
-                          </Btn>
-                          <Btn
-                            size="sm"
-                            variant="danger"
-                            className="z-btn--danger-solid"
-                            onClick={() => {
-                              setBlocks((bs) => bs.filter((x) => x.id !== b.id))
-                              if (selected === b.id) setSelected(null)
-                              setRemoving(null)
-                            }}
-                          >
-                            Delete
-                          </Btn>
-                        </div>
-                      ) : (
-                        <div className="z-block__tools">
-                          <IconBtn icon={b.visible ? 'eye' : 'eye-off'} label={b.visible ? 'Hide section' : 'Show section'} onClick={() => setBlock(b.id, (x) => ({ ...x, visible: !x.visible }))} size={15} />
-                          <IconBtn icon="arrow-up" label="Move up" onClick={() => move(b.id, -1)} disabled={i === 0} size={15} />
-                          <IconBtn icon="arrow-down" label="Move down" onClick={() => move(b.id, 1)} disabled={i === draft.sections.length - 1} size={15} />
-                          <IconBtn icon="copy" label="Duplicate section" onClick={() => duplicate(b)} size={15} />
-                          <IconBtn icon="trash-2" tone="danger" label="Delete section" onClick={() => setRemoving(b.id)} size={15} />
-                        </div>
-                      )}
+                      <div className="z-block__tools">
+                        <IconBtn icon={b.visible ? 'eye' : 'eye-off'} label={b.visible ? 'Hide section' : 'Show section'} onClick={() => setBlock(b.id, (x) => ({ ...x, visible: !x.visible }))} size={15} />
+                        <IconBtn icon="arrow-up" label="Move up" onClick={() => move(b.id, -1)} disabled={i === 0} size={15} />
+                        <IconBtn icon="arrow-down" label="Move down" onClick={() => move(b.id, 1)} disabled={i === draft.sections.length - 1} size={15} />
+                        <IconBtn icon="copy" label="Duplicate section" onClick={() => duplicate(b)} size={15} />
+                        <IconBtn icon="trash-2" tone="danger" label="Delete section" onClick={async () => {
+                          if (await alert.confirm({ title: `Delete this ${BLOCK_META[b.type].label.toLowerCase()} section?`, text: 'It is removed in both languages. Save the page to keep the change.', confirmText: 'Yes, delete', danger: true })) {
+                            setBlocks((bs) => bs.filter((x) => x.id !== b.id))
+                            if (selected === b.id) setSelected(null)
+                            void alert.success('Section removed', 'Save the page to keep this change.')
+                          }
+                        }} size={15} />
+                      </div>
                     </div>
                     {open && <BlockForm block={b} lang={lang} setField={setField} setBlock={setBlock} />}
                   </li>

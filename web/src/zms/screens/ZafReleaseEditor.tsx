@@ -78,6 +78,8 @@ function ZafReleaseEditor({ id }: { id?: string }) {
           <div className="z-dangerrow">
             <p className="z-muted z-small">Remove this release from the public release history.</p>
             <ConfirmButton
+              title={`Delete release ${form.version}?`}
+              text="It is removed from the public release history."
               onConfirm={() => {
                 commit((s) => ({ ...s, releases: s.releases.filter((x) => x.id !== form.id) }), { area: 'zaf', action: 'Deleted release', target: form.version })
                 toast('Release deleted')
