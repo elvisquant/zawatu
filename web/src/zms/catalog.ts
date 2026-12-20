@@ -1,10 +1,11 @@
 import { engineeringArticles, practiceArticles } from 'virtual:content-index'
+import { books } from '../content/zaf'
+import { STRINGS } from '../i18n/strings'
 import type { PageGroup } from './types'
 
 /** The site's standalone pages, in the order they appear in the ZMS page list. */
 export const PAGE_DEFS: { id: string; path: string; group: PageGroup }[] = [
   { id: 'home', path: '', group: 'Main' },
-  { id: 'about', path: 'about/', group: 'Main' },
   { id: 'approach', path: 'approach/', group: 'Main' },
   { id: 'contact', path: 'contact/', group: 'Main' },
   { id: 'journal', path: 'blog/', group: 'Main' },
@@ -21,7 +22,23 @@ export const PAGE_DEFS: { id: string; path: string; group: PageGroup }[] = [
 export const ARTICLE_IDS = [...practiceArticles.map((a) => a.slug), ...engineeringArticles.map((a) => a.slug)]
 
 /** ZMS screens. Each gets a static shell on GitHub Pages so deep links load directly. */
-export const ZMS_SCREENS = ['', 'login/', 'pages/', 'zaf/', 'journal/', 'expertise/', 'media/', 'navigation/', 'settings/']
+export const ZMS_SCREENS = [
+  '',
+  'login/',
+  'pages/',
+  'about/',
+  'journal/',
+  'journal/new/',
+  'comments/',
+  'zaf/',
+  'zaf/sections/new/',
+  'zaf/releases/new/',
+  'expertise/',
+  'expertise/new/',
+  'visitors/',
+  'media/',
+  'settings/',
+]
 
 /** Every ZMS URL that gets a static shell: screens plus the editors of seeded content. */
 export function zmsPaths(): string[] {
@@ -29,5 +46,9 @@ export function zmsPaths(): string[] {
     ...ZMS_SCREENS.map((s) => `/zms/${s}`),
     ...PAGE_DEFS.map((p) => `/zms/pages/${p.id}/`),
     ...ARTICLE_IDS.map((id) => `/zms/journal/${id}/`),
+    ...books.map((b) => `/zms/zaf/books/${b.slug}/`),
+    ...books.flatMap((b) => b.sections.map((s) => `/zms/zaf/sections/${s.id}/`)),
+    ...STRINGS.en.changelog.entries.map((_, i) => `/zms/zaf/releases/rel-${i}/`),
+    ...STRINGS.en.services.map((s) => `/zms/expertise/${s.slug}/`),
   ]
 }

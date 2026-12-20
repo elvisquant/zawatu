@@ -1,22 +1,21 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { plain } from '../../components/ui'
+import { IconPicker } from '../icons'
 import { ImageField } from '../MediaPicker'
 import { BLOCK_META, PagePreview } from '../preview'
 import { newBlock } from '../seed'
 import { nowIso, useStore } from '../store'
-import type { Block, BlockContent, BlockType, Lang, PageGroup, PageStatus, SitePage } from '../types'
+import type { Block, BlockContent, BlockType, Lang, PageStatus, SitePage } from '../types'
 import {
   Badge,
   Btn,
   Card,
-  ConfirmModal,
   EmptyState,
   Icon,
   IconBtn,
   Input,
   LangTabs,
-  Modal,
   PAGE_STATUS,
   PageHead,
   SaveBar,
@@ -25,11 +24,9 @@ import {
   StatusPill,
   Tabs,
   TextArea,
-  Toggle,
   cx,
   relativeTime,
   siteUrl,
-  slugify,
   useDraft,
   useTitle,
   useToast,
@@ -61,7 +58,6 @@ export default function PageEditorRoute() {
 function PageEditor({ id }: { id?: string }) {
   const { state, commit } = useStore()
   const toast = useToast()
-  const navigate = useNavigate()
   const saved = state.pages.find((p) => p.id === id)
   const { draft, setDraft, dirty, discard } = useDraft<SitePage>(saved)
   const [lang, setLang] = useState<Lang>('en')
@@ -69,20 +65,12 @@ function PageEditor({ id }: { id?: string }) {
   const [selected, setSelected] = useState<string | null>(saved?.sections[0]?.id ?? null)
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop')
   const [adding, setAdding] = useState(false)
-  const [removing, setRemoving] = useState<Block | null>(null)
-  const [deletingPage, setDeletingPage] = useState(false)
-  const [slugInput, setSlugInput] = useState(saved?.path.replace(/\/$/, '') ?? '')
+  const [removing, setRemoving] = useState<string | null>(null)
   useTitle(saved ? `Edit · ${saved.title.en}` : 'Page not found')
 
   const save = (status?: PageStatus) => {
     if (!draft) return
-    const path = draft.builtIn ? draft.path : slugify(slugInput) ? `${slugify(slugInput)}/` : draft.path
-    if (state.pages.some((p) => p.id !== draft.id && p.path === path)) {
-      toast('Another page already uses this URL.', 'error')
-      setTab('settings')
-      return
-    }
-    const next: SitePage = { ...draft, path, status: status ?? draft.status, updatedAt: nowIso() }
+    const next: SitePage = { ...draft, status: status ?? draft.status, updatedAt: nowIso() }
     const published = status === 'published'
     commit((s) => ({ ...s, pages: s.pages.map((p) => (p.id === next.id ? next : p)) }), {
       area: 'pages',
@@ -90,7 +78,6 @@ function PageEditor({ id }: { id?: string }) {
       target: next.title.en,
       link: `/zms/pages/${next.id}/`,
     })
-    setSlugInput(path.replace(/\/$/, ''))
     toast(published ? `Published “${next.title.en}”` : 'Changes saved')
   }
 
@@ -108,7 +95,7 @@ function PageEditor({ id }: { id?: string }) {
   if (!saved || !draft) {
     return (
       <div className="z-page">
-        <EmptyState icon="file" title="This page does not exist" text="It may have been deleted, or the link is wrong." action={<Btn to="/zms/pages/">Back to pages</Btn>} />
+        <EmptyState icon="file" title="This page does not exist" text="The link may be wrong." action={<Btn to="/zms/pages/">Back to pages</Btn>} />
       </div>
     )
   }
@@ -140,10 +127,7 @@ function PageEditor({ id }: { id?: string }) {
   }
   const addBlock = (type: BlockType) => {
     const block = newBlock(type)
-    setBlocks((bs) => {
-      const i = selected ? bs.findIndex((b) => b.id === selected) : -1
-      return i < 0 ? [...bs, block] : [...bs.slice(0, i + 1), block, ...bs.slice(i + 1)]
-    })
+    setBlocks((bs) => [...bs, block])
     setSelected(block.id)
     setAdding(false)
   }
@@ -157,7 +141,7 @@ function PageEditor({ id }: { id?: string }) {
         back={{ to: '/zms/pages/', label: 'Pages' }}
         title={
           <span className="z-titleline">
-            {draft.title[lang] || draft.title.en || 'Untitled page'}
+            {draft.title[lang] || draft.title.en}
             <StatusPill map={PAGE_STATUS} value={draft.status} />
             {dirty && <Badge tone="amber" dot={false}>Unsaved</Badge>}
           </span>
@@ -169,7 +153,7 @@ function PageEditor({ id }: { id?: string }) {
         }
         actions={
           <>
-            {draft.builtIn && saved.status === 'published' && (
+            {saved.status === 'published' && (
               <Btn variant="ghost" icon="external-link" href={siteUrl((lang === 'fr' ? 'fr/' : '') + draft.path)}>
                 View live
               </Btn>
@@ -230,30 +214,75 @@ function PageEditor({ id }: { id?: string }) {
                         </span>
                         <span className="z-block__text">
                           <strong>
-                            {i + 1}. {BLOCK_META[b.type].label}
+                            {BLOCK_META[b.type].label}
                             {!b.visible && <em> · hidden</em>}
                           </strong>
                           <small>{summary}</small>
                         </span>
                         <Icon name={open ? 'chevron-up' : 'chevron-down'} size={15} />
                       </button>
-                      <div className="z-block__tools">
-                        <IconBtn icon={b.visible ? 'eye' : 'eye-off'} label={b.visible ? 'Hide section' : 'Show section'} onClick={() => setBlock(b.id, (x) => ({ ...x, visible: !x.visible }))} size={15} />
-                        <IconBtn icon="arrow-up" label="Move up" onClick={() => move(b.id, -1)} disabled={i === 0} size={15} />
-                        <IconBtn icon="arrow-down" label="Move down" onClick={() => move(b.id, 1)} disabled={i === draft.sections.length - 1} size={15} />
-                        <IconBtn icon="copy" label="Duplicate section" onClick={() => duplicate(b)} size={15} />
-                        <IconBtn icon="trash-2" tone="danger" label="Delete section" onClick={() => setRemoving(b)} size={15} />
-                      </div>
+                      {removing === b.id ? (
+                        <div className="z-block__confirm">
+                          <Btn size="sm" variant="ghost" onClick={() => setRemoving(null)}>
+                            Cancel
+                          </Btn>
+                          <Btn
+                            size="sm"
+                            variant="danger"
+                            className="z-btn--danger-solid"
+                            onClick={() => {
+                              setBlocks((bs) => bs.filter((x) => x.id !== b.id))
+                              if (selected === b.id) setSelected(null)
+                              setRemoving(null)
+                            }}
+                          >
+                            Delete
+                          </Btn>
+                        </div>
+                      ) : (
+                        <div className="z-block__tools">
+                          <IconBtn icon={b.visible ? 'eye' : 'eye-off'} label={b.visible ? 'Hide section' : 'Show section'} onClick={() => setBlock(b.id, (x) => ({ ...x, visible: !x.visible }))} size={15} />
+                          <IconBtn icon="arrow-up" label="Move up" onClick={() => move(b.id, -1)} disabled={i === 0} size={15} />
+                          <IconBtn icon="arrow-down" label="Move down" onClick={() => move(b.id, 1)} disabled={i === draft.sections.length - 1} size={15} />
+                          <IconBtn icon="copy" label="Duplicate section" onClick={() => duplicate(b)} size={15} />
+                          <IconBtn icon="trash-2" tone="danger" label="Delete section" onClick={() => setRemoving(b.id)} size={15} />
+                        </div>
+                      )}
                     </div>
                     {open && <BlockForm block={b} lang={lang} setField={setField} setBlock={setBlock} />}
                   </li>
                 )
               })}
             </ol>
-            <button type="button" className="z-addblock" onClick={() => setAdding(true)}>
-              <Icon name="plus" size={16} />
-              Add a section{selected ? ' below the open one' : ''}
-            </button>
+            {adding ? (
+              <div className="z-inlinepanel">
+                <div className="z-inlinepanel__top">
+                  <strong>Add a section</strong>
+                  <IconBtn icon="x" label="Close" onClick={() => setAdding(false)} />
+                </div>
+                <div className="z-blockpicker">
+                  {(Object.keys(BLOCK_META) as BlockType[]).map((type) => (
+                    <button key={type} type="button" className="z-blockpicker__item" onClick={() => addBlock(type)}>
+                      <span className={`z-blockpicker__art z-blockpicker__art--${type}`} aria-hidden="true">
+                        <i />
+                        <i />
+                        <i />
+                      </span>
+                      <strong>
+                        <Icon name={BLOCK_META[type].icon} size={15} />
+                        {BLOCK_META[type].label}
+                      </strong>
+                      <small>{BLOCK_META[type].desc}</small>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <button type="button" className="z-addblock" onClick={() => setAdding(true)}>
+                <Icon name="plus" size={16} />
+                Add a section
+              </button>
+            )}
           </div>
           <div className="z-editor__preview">
             <div className="z-editor__head">
@@ -268,30 +297,18 @@ function PageEditor({ id }: { id?: string }) {
           <Card title="General">
             <div className="z-form">
               <Input label={`Page title (${lang.toUpperCase()})`} value={draft.title[lang]} onChange={(e) => patch((p) => ({ ...p, title: { ...p.title, [lang]: e.target.value } }))} />
-              <div className="z-field">
-                <label className="z-field__label" htmlFor="pe-slug">
-                  URL
-                </label>
-                <span className="z-prefix">
-                  <span>zawatu.com/</span>
-                  <input id="pe-slug" className="z-input" value={draft.builtIn ? draft.path : slugInput} disabled={draft.builtIn} onChange={(e) => setSlugInput(e.target.value)} placeholder="page-url" />
-                </span>
-                <p className="z-field__hint">{draft.builtIn ? 'Built-in pages keep their URL so existing links keep working.' : `Saved as zawatu.com/${slugify(slugInput) || '…'}/`}</p>
-              </div>
-              <div className="z-form__row">
-                <Select
-                  label="Status"
-                  value={draft.status}
-                  onChange={(e) => patch((p) => ({ ...p, status: e.target.value as PageStatus }))}
-                  options={[
-                    ['published', 'Published'],
-                    ['draft', 'Draft'],
-                    ['hidden', 'Hidden'],
-                  ]}
-                />
-                <Select label="Group" value={draft.group} onChange={(e) => patch((p) => ({ ...p, group: e.target.value as PageGroup }))} options={(['Main', 'Expertise', 'ZAF', 'Legal', 'Custom'] as const).map((g) => [g, g])} />
-              </div>
-              <Toggle checked={draft.showInNav} onChange={(v) => patch((p) => ({ ...p, showInNav: v }))} label="Show in the header menu" desc="Arrange the menu itself in Navigation." />
+              <Input label="URL" value={url} disabled hint="Page addresses stay fixed so existing links keep working." />
+              <Select
+                label="Status"
+                value={draft.status}
+                onChange={(e) => patch((p) => ({ ...p, status: e.target.value as PageStatus }))}
+                options={[
+                  ['published', 'Published'],
+                  ['draft', 'Draft'],
+                  ['hidden', 'Hidden'],
+                ]}
+                hint="Hidden pages keep their content but are taken off the site."
+              />
             </div>
           </Card>
           <Card title="Search and sharing" desc={`What search engines and link previews show (${lang.toUpperCase()}).`}>
@@ -305,71 +322,10 @@ function PageEditor({ id }: { id?: string }) {
               </div>
             </div>
           </Card>
-          <Card title={draft.builtIn ? 'Visibility' : 'Delete page'} className="z-card--danger">
-            {draft.builtIn ? (
-              <div className="z-dangerrow">
-                <p className="z-muted z-small">Built-in pages cannot be deleted. Hiding removes the page from the site without losing its content.</p>
-                <Btn icon={draft.status === 'hidden' ? 'eye' : 'eye-off'} onClick={() => patch((p) => ({ ...p, status: p.status === 'hidden' ? 'draft' : 'hidden' }))}>
-                  {draft.status === 'hidden' ? 'Unhide page' : 'Hide page'}
-                </Btn>
-              </div>
-            ) : (
-              <div className="z-dangerrow">
-                <p className="z-muted z-small">Removes this page and all its sections from the workspace.</p>
-                <Btn variant="danger" icon="trash-2" onClick={() => setDeletingPage(true)}>
-                  Delete page
-                </Btn>
-              </div>
-            )}
-          </Card>
         </div>
       )}
 
       <SaveBar dirty={dirty} onDiscard={discard} onSave={() => save()} />
-
-      {adding && (
-        <Modal title="Add a section" desc="Choose the kind of section. You can edit everything afterwards." onClose={() => setAdding(false)} wide>
-          <div className="z-blockpicker">
-            {(Object.keys(BLOCK_META) as BlockType[]).map((type) => (
-              <button key={type} type="button" className="z-blockpicker__item" onClick={() => addBlock(type)}>
-                <span className={`z-blockpicker__art z-blockpicker__art--${type}`} aria-hidden="true">
-                  <i />
-                  <i />
-                  <i />
-                </span>
-                <strong>
-                  <Icon name={BLOCK_META[type].icon} size={15} />
-                  {BLOCK_META[type].label}
-                </strong>
-                <small>{BLOCK_META[type].desc}</small>
-              </button>
-            ))}
-          </div>
-        </Modal>
-      )}
-      {removing && (
-        <ConfirmModal
-          title={`Delete this ${BLOCK_META[removing.type].label.toLowerCase()} section?`}
-          text="The section is removed from both languages. Save the page to keep the change; Discard brings it back."
-          onConfirm={() => {
-            setBlocks((bs) => bs.filter((b) => b.id !== removing.id))
-            if (selected === removing.id) setSelected(null)
-          }}
-          onClose={() => setRemoving(null)}
-        />
-      )}
-      {deletingPage && (
-        <ConfirmModal
-          title={`Delete “${draft.title.en}”?`}
-          text="The page and its sections will be removed from this workspace. This cannot be undone."
-          onConfirm={() => {
-            commit((s) => ({ ...s, pages: s.pages.filter((p) => p.id !== draft.id) }), { area: 'pages', action: 'Deleted page', target: draft.title.en })
-            toast(`Deleted “${draft.title.en}”`)
-            navigate('/zms/pages/')
-          }}
-          onClose={() => setDeletingPage(false)}
-        />
-      )}
     </div>
   )
 }
@@ -389,18 +345,22 @@ function BlockForm({
   const c = block.content[lang]
   const other = block.content[lang === 'en' ? 'fr' : 'en']
 
-  const items = (b: Block, fn: (list: { en: BlockContent['items']; fr: BlockContent['items'] }) => { en: BlockContent['items']; fr: BlockContent['items'] }) => {
+  type Items = BlockContent['items']
+  const items = (b: Block, fn: (list: { en: Items; fr: Items }) => { en: Items; fr: Items }) => {
     const length = Math.max(b.content.en.items.length, b.content.fr.items.length)
-    const pad = (list: BlockContent['items']) => Array.from({ length }, (_, i) => list[i] ?? { title: '', text: '' })
-    const next = fn({ en: pad(b.content.en.items), fr: pad(b.content.fr.items) })
+    const pad = (list: Items, ref: Items) => Array.from({ length }, (_, i) => list[i] ?? { title: '', text: '', icon: ref[i]?.icon ?? '' })
+    const next = fn({ en: pad(b.content.en.items, b.content.fr.items), fr: pad(b.content.fr.items, b.content.en.items) })
     return { ...b, content: { en: { ...b.content.en, items: next.en }, fr: { ...b.content.fr, items: next.fr } } }
   }
   const editItem = (i: number, key: 'title' | 'text', value: string) =>
     setBlock(block.id, (b) => items(b, (l) => ({ ...l, [lang]: l[lang].map((it, j) => (j === i ? { ...it, [key]: value } : it)) })))
+  // Icons are shared by both languages.
+  const setItemIcon = (i: number, icon: string) =>
+    setBlock(block.id, (b) => items(b, (l) => ({ en: l.en.map((it, j) => (j === i ? { ...it, icon } : it)), fr: l.fr.map((it, j) => (j === i ? { ...it, icon } : it)) })))
   const moveItem = (i: number, dir: -1 | 1) =>
     setBlock(block.id, (b) =>
       items(b, (l) => {
-        const swap = (list: BlockContent['items']) => {
+        const swap = (list: Items) => {
           const j = i + dir
           if (j < 0 || j >= list.length) return list
           const copy = [...list]
@@ -411,7 +371,7 @@ function BlockForm({
       }),
     )
   const removeItem = (i: number) => setBlock(block.id, (b) => items(b, (l) => ({ en: l.en.filter((_, j) => j !== i), fr: l.fr.filter((_, j) => j !== i) })))
-  const addItem = () => setBlock(block.id, (b) => items(b, (l) => ({ en: [...l.en, { title: '', text: '' }], fr: [...l.fr, { title: '', text: '' }] })))
+  const addItem = () => setBlock(block.id, (b) => items(b, (l) => ({ en: [...l.en, { title: '', text: '', icon: 'star' }], fr: [...l.fr, { title: '', text: '', icon: 'star' }] })))
 
   return (
     <div className="z-block__form">
@@ -427,7 +387,7 @@ function BlockForm({
       {spec.buttons > 0 && (
         <div className="z-form__row">
           <Input label="Button label" value={c.ctaLabel} onChange={(e) => setField(block.id, 'ctaLabel', e.target.value)} placeholder="Optional" />
-          <Input label="Button link" value={c.ctaLink} onChange={(e) => setField(block.id, 'ctaLink', e.target.value, true)} placeholder="contact/ or https://…" hint="Same link in both languages." />
+          <Input label="Button link" value={c.ctaLink} onChange={(e) => setField(block.id, 'ctaLink', e.target.value, true)} placeholder="contact/ or https://…" />
         </div>
       )}
       {spec.buttons > 1 && (
@@ -440,19 +400,22 @@ function BlockForm({
         <div className="z-items">
           <div className="z-items__head">
             <span className="z-field__label">Cards</span>
-            <span className="z-muted z-small">Adding or removing a card applies to both languages.</span>
+            <span className="z-muted z-small">Icons and the number of cards are shared by both languages.</span>
           </div>
           {c.items.map((item, i) => (
             <div key={i} className="z-item">
-              <span className="z-item__num">{String(i + 1).padStart(2, '0')}</span>
               <div className="z-item__fields">
-                <input className="z-input" value={item.title} onChange={(e) => editItem(i, 'title', e.target.value)} placeholder="Card title" aria-label={`Card ${i + 1} title`} />
+                <div className="z-item__top">
+                  <span className="z-item__num">{String(i + 1).padStart(2, '0')}</span>
+                  <input className="z-input" value={item.title} onChange={(e) => editItem(i, 'title', e.target.value)} placeholder="Card title" aria-label={`Card ${i + 1} title`} />
+                  <div className="z-item__tools">
+                    <IconBtn icon="arrow-up" label="Move card up" onClick={() => moveItem(i, -1)} disabled={i === 0} size={14} />
+                    <IconBtn icon="arrow-down" label="Move card down" onClick={() => moveItem(i, 1)} disabled={i === c.items.length - 1} size={14} />
+                    <IconBtn icon="trash-2" tone="danger" label="Remove card" onClick={() => removeItem(i)} size={14} />
+                  </div>
+                </div>
                 <textarea className="z-input z-textarea" rows={2} value={item.text} onChange={(e) => editItem(i, 'text', e.target.value)} placeholder="Card text (optional)" aria-label={`Card ${i + 1} text`} />
-              </div>
-              <div className="z-item__tools">
-                <IconBtn icon="arrow-up" label="Move card up" onClick={() => moveItem(i, -1)} disabled={i === 0} size={14} />
-                <IconBtn icon="arrow-down" label="Move card down" onClick={() => moveItem(i, 1)} disabled={i === c.items.length - 1} size={14} />
-                <IconBtn icon="trash-2" tone="danger" label="Remove card" onClick={() => removeItem(i)} size={14} />
+                <IconPicker label="Card icon" value={item.icon ?? ''} onChange={(icon) => setItemIcon(i, icon)} allowNone />
               </div>
             </div>
           ))}

@@ -4,7 +4,6 @@
  * This is the shape the future backend will serve. Until it exists, the whole
  * state lives in the browser (localStorage), seeded from the site's real content.
  */
-import type { ServiceIcon } from '../i18n/strings'
 import type { Lang, Status } from '../content/types'
 
 export type { Lang, Status }
@@ -18,6 +17,8 @@ export type BlockType = 'hero' | 'text' | 'cards' | 'cta' | 'image' | 'quote'
 export interface BlockItem {
   title: string
   text: string
+  /** Feather icon name, chosen in the icon picker. Empty for none. */
+  icon?: string
 }
 
 /** Every field a block can hold; each block type uses a subset. */
@@ -70,7 +71,30 @@ export interface Article {
   title: L<string>
   summary: L<string>
   body: L<string>
+  likes: number
   updatedAt: string
+}
+
+export type CommentStatus = 'pending' | 'approved' | 'hidden'
+
+export interface Reply {
+  id: string
+  author: string
+  text: string
+  at: string
+}
+
+export interface Comment {
+  id: string
+  articleId: string
+  name: string
+  email: string
+  country: string
+  text: string
+  at: string
+  status: CommentStatus
+  likes: number
+  replies: Reply[]
 }
 
 export interface ZSection {
@@ -101,7 +125,8 @@ export interface Release {
 
 export interface ZService {
   slug: string
-  icon: ServiceIcon
+  /** Feather icon name. */
+  icon: string
   visible: boolean
   title: L<string>
   short: L<string>
@@ -148,7 +173,40 @@ export interface Settings {
   account: { name: string; email: string; role: string }
 }
 
-export type ActivityArea = 'pages' | 'journal' | 'zaf' | 'expertise' | 'media' | 'navigation' | 'settings' | 'system'
+export interface TimelineEntry {
+  id: string
+  icon: string
+  org: string
+  stage: L<string>
+  role: L<string>
+  desc: L<string>
+}
+
+export interface ExperienceArea {
+  id: string
+  icon: string
+  area: L<string>
+  experience: L<string>
+  deliverables: L<string>
+}
+
+export interface AboutData {
+  name: string
+  role: L<string>
+  location: L<string>
+  email: string
+  linkedin: string
+  photo: string
+  title: L<string>
+  intro: L<string>
+  body: L<string>
+  note: L<string>
+  timeline: TimelineEntry[]
+  areas: ExperienceArea[]
+  updatedAt: string
+}
+
+export type ActivityArea = 'pages' | 'about' | 'journal' | 'comments' | 'zaf' | 'expertise' | 'media' | 'navigation' | 'settings' | 'system'
 
 export interface Activity {
   id: string
@@ -160,9 +218,11 @@ export interface Activity {
 }
 
 export interface ZmsState {
-  version: 1
+  version: 2
   pages: SitePage[]
+  about: AboutData
   articles: Article[]
+  comments: Comment[]
   books: ZBook[]
   releases: Release[]
   services: ZService[]

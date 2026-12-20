@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { Logo } from '../components/Logo'
-import type { FeatherName } from '../components/FeatherIcon'
 import { signOut, useSession } from './auth'
 import { useStore } from './store'
 import { Btn, cx, Icon, siteUrl } from './ui'
+
+type FeatherName = string
 
 interface NavEntry {
   to: string
@@ -20,7 +21,6 @@ export function Shell() {
   const location = useLocation()
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
-  const [preview, setPreview] = useState(() => typeof sessionStorage !== 'undefined' && !sessionStorage.getItem('zms:notice'))
 
   useEffect(() => setMenuOpen(false), [location.pathname])
   useEffect(() => {
@@ -28,23 +28,25 @@ export function Shell() {
     window.scrollTo(0, 0)
   }, [location.pathname])
 
-  const drafts = state.articles.filter((a) => a.status !== 'published').length
+  const pending = state.comments.filter((c) => c.status === 'pending').length
   const groups: { label?: string; items: NavEntry[] }[] = [
     { items: [{ to: '/zms/', label: 'Overview', icon: 'home', end: true }] },
     {
       label: 'Content',
       items: [
-        { to: '/zms/pages/', label: 'Pages', icon: 'file', count: state.pages.length },
+        { to: '/zms/pages/', label: 'Pages', icon: 'file' },
+        { to: '/zms/about/', label: 'About', icon: 'user' },
+        { to: '/zms/journal/', label: 'Journal', icon: 'edit-2' },
+        { to: '/zms/comments/', label: 'Comments', icon: 'message-circle', count: pending || undefined },
         { to: '/zms/zaf/', label: 'ZAF library', icon: 'book' },
-        { to: '/zms/journal/', label: 'Journal', icon: 'edit-2', count: drafts || undefined },
         { to: '/zms/expertise/', label: 'Expertise', icon: 'briefcase' },
       ],
     },
+    { label: 'Audience', items: [{ to: '/zms/visitors/', label: 'Visitors', icon: 'bar-chart-2' }] },
     {
       label: 'Site',
       items: [
         { to: '/zms/media/', label: 'Media', icon: 'image' },
-        { to: '/zms/navigation/', label: 'Navigation', icon: 'navigation' },
         { to: '/zms/settings/', label: 'Settings', icon: 'settings' },
       ],
     },
@@ -129,25 +131,6 @@ export function Shell() {
           </div>
         </header>
 
-        {preview && (
-          <div className="zms-notice">
-            <Icon name="info" size={16} />
-            <p>
-              <strong>Design preview.</strong> There is no backend yet: changes are saved in this browser only and do not change zawatu.com.
-            </p>
-            <button
-              type="button"
-              className="z-iconbtn"
-              aria-label="Dismiss"
-              onClick={() => {
-                sessionStorage.setItem('zms:notice', '1')
-                setPreview(false)
-              }}
-            >
-              <Icon name="x" size={15} />
-            </button>
-          </div>
-        )}
         {storageError && (
           <div className="zms-notice zms-notice--warn">
             <Icon name="alert-triangle" size={16} />
@@ -188,9 +171,10 @@ function NewMenu() {
     navigate(to)
   }
   const items: [FeatherName, string, string, string][] = [
-    ['file', 'Page', 'A new page with sections', '/zms/pages/?new=1'],
-    ['edit-2', 'Journal article', 'Write and schedule a post', '/zms/journal/?new=1'],
-    ['book', 'ZAF section', 'Add a section to a book', '/zms/zaf/?new=1'],
+    ['edit-2', 'Journal article', 'Write and schedule a post', '/zms/journal/new/'],
+    ['book', 'ZAF section', 'Add a section to a book', '/zms/zaf/sections/new/'],
+    ['tag', 'ZAF release', 'Record a new library version', '/zms/zaf/releases/new/'],
+    ['briefcase', 'Expertise area', 'A new practice area', '/zms/expertise/new/'],
     ['upload', 'Media', 'Upload an image', '/zms/media/?upload=1'],
   ]
   return (
@@ -289,8 +273,9 @@ function GlobalSearch() {
     for (const p of state.pages) if (match(p.title.en, p.title.fr, p.path)) out.push({ key: `p-${p.id}`, kind: 'Page', icon: 'file', title: p.title.en, meta: `/${p.path}`, to: `/zms/pages/${p.id}/` })
     for (const a of state.articles) if (match(a.title.en, a.title.fr, a.category)) out.push({ key: `a-${a.id}`, kind: 'Article', icon: 'edit-2', title: a.title.en, meta: a.category, to: `/zms/journal/${a.id}/` })
     for (const b of state.books)
-      for (const s of b.sections) if (match(s.id, s.title.en, s.title.fr)) out.push({ key: `s-${s.id}`, kind: 'ZAF section', icon: 'book', title: s.title.en, meta: s.id, to: `/zms/zaf/?book=${b.slug}&section=${s.id}` })
-    for (const s of state.services) if (match(s.title.en, s.title.fr)) out.push({ key: `e-${s.slug}`, kind: 'Expertise', icon: 'briefcase', title: s.title.en, meta: `services/${s.slug}/`, to: `/zms/expertise/?edit=${s.slug}` })
+      for (const s of b.sections) if (match(s.id, s.title.en, s.title.fr)) out.push({ key: `s-${s.id}`, kind: 'ZAF section', icon: 'book', title: s.title.en, meta: s.id, to: `/zms/zaf/sections/${s.id}/` })
+    for (const s of state.services) if (match(s.title.en, s.title.fr)) out.push({ key: `e-${s.slug}`, kind: 'Expertise', icon: 'briefcase', title: s.title.en, meta: `services/${s.slug}/`, to: `/zms/expertise/${s.slug}/` })
+    for (const c of state.comments) if (match(c.name, c.email, c.text)) out.push({ key: `c-${c.id}`, kind: 'Comment', icon: 'message-circle', title: c.name, meta: c.text.slice(0, 60), to: `/zms/comments/?comment=${c.id}` })
     for (const m of state.media) if (match(m.name, m.alt)) out.push({ key: `m-${m.id}`, kind: 'Media', icon: 'image', title: m.name, meta: m.alt, to: `/zms/media/?file=${encodeURIComponent(m.id)}` })
     return out.slice(0, 8)
   }, [query, state])

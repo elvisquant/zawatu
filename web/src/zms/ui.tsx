@@ -4,7 +4,6 @@ import {
   useContext,
   useEffect,
   useId,
-  useRef,
   useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
@@ -12,14 +11,15 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react'
-import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
-import { FeatherIcon, type FeatherName } from '../components/FeatherIcon'
 import { cx } from '../components/ui'
+import { ZIcon as FeatherIcon } from './icons'
 import { asset } from '../lib/assets'
 import type { ArticleStatus, Lang, PageStatus, Status } from './types'
 
 export { FeatherIcon as Icon, cx }
+
+type FeatherName = string
 
 /** Sets the browser tab title for a ZMS screen. */
 export function useTitle(title: string) {
@@ -317,102 +317,41 @@ export function SearchInput({ value, onChange, placeholder }: { value: string; o
   )
 }
 
-/* ---------- Overlays ---------- */
+/* ---------- Confirmation ---------- */
 
-function useEscape(onClose: () => void) {
+/** A destructive action in two steps, in place: the first click asks, the second confirms. */
+export function ConfirmButton({ label = 'Delete', confirm = 'Confirm delete', onConfirm, size = 'md', icon = 'trash-2' }: { label?: string; confirm?: string; onConfirm: () => void; size?: 'sm' | 'md'; icon?: string }) {
+  const [asking, setAsking] = useState(false)
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
-}
-
-function useFocusFirst(ref: React.RefObject<HTMLElement | null>) {
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null
-    const target = ref.current?.querySelector<HTMLElement>('input, textarea, select, button:not(.z-overlay__close)') ?? ref.current
-    target?.focus()
-    return () => previous?.focus?.()
-  }, [ref])
-}
-
-export function Modal({ title, desc, onClose, children, footer, wide }: { title: string; desc?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const id = useId()
-  useEscape(onClose)
-  useFocusFirst(ref)
-  return createPortal(
-    <div className="z-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={ref} className={cx('z-modal', wide && 'z-modal--wide')} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1}>
-        <header className="z-modal__head">
-          <div>
-            <h2 id={id} className="z-modal__title">
-              {title}
-            </h2>
-            {desc && <p className="z-modal__desc">{desc}</p>}
-          </div>
-          <button type="button" className="z-iconbtn z-overlay__close" onClick={onClose} aria-label="Close">
-            <FeatherIcon name="x" size={18} />
-          </button>
-        </header>
-        <div className="z-modal__body">{children}</div>
-        {footer && <footer className="z-modal__foot">{footer}</footer>}
-      </div>
-    </div>,
-    document.body,
-  )
-}
-
-export function Drawer({ title, eyebrow, onClose, children, footer }: { title: string; eyebrow?: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const id = useId()
-  useEscape(onClose)
-  useFocusFirst(ref)
-  return createPortal(
-    <div className="z-overlay z-overlay--drawer" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <aside ref={ref} className="z-drawer" role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1}>
-        <header className="z-drawer__head">
-          <div>
-            {eyebrow && <p className="z-eyebrow">{eyebrow}</p>}
-            <h2 id={id} className="z-modal__title">
-              {title}
-            </h2>
-          </div>
-          <button type="button" className="z-iconbtn z-overlay__close" onClick={onClose} aria-label="Close">
-            <FeatherIcon name="x" size={18} />
-          </button>
-        </header>
-        <div className="z-drawer__body">{children}</div>
-        {footer && <footer className="z-drawer__foot">{footer}</footer>}
-      </aside>
-    </div>,
-    document.body,
-  )
-}
-
-export function ConfirmModal({ title, text, confirm = 'Delete', onConfirm, onClose }: { title: string; text: string; confirm?: string; onConfirm: () => void; onClose: () => void }) {
+    if (!asking) return
+    const t = window.setTimeout(() => setAsking(false), 5000)
+    return () => window.clearTimeout(t)
+  }, [asking])
+  if (!asking)
+    return (
+      <Btn variant="danger" size={size} icon={icon} onClick={() => setAsking(true)}>
+        {label}
+      </Btn>
+    )
   return (
-    <Modal
-      title={title}
-      onClose={onClose}
-      footer={
-        <>
-          <Btn onClick={onClose}>Cancel</Btn>
-          <Btn
-            variant="danger"
-            icon="trash-2"
-            onClick={() => {
-              onConfirm()
-              onClose()
-            }}
-          >
-            {confirm}
-          </Btn>
-        </>
-      }
-    >
-      <p className="z-muted">{text}</p>
-    </Modal>
+    <span className="z-confirm" role="group" aria-label={confirm}>
+      <Btn variant="ghost" size={size} onClick={() => setAsking(false)}>
+        Cancel
+      </Btn>
+      <Btn
+        variant="danger"
+        size={size}
+        icon="alert-triangle"
+        className="z-btn--danger-solid"
+        onClick={() => {
+          setAsking(false)
+          onConfirm()
+        }}
+        autoFocus
+      >
+        {confirm}
+      </Btn>
+    </span>
   )
 }
 

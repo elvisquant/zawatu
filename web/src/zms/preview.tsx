@@ -1,11 +1,10 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { Logo } from '../components/Logo'
-import type { FeatherName } from '../components/FeatherIcon'
 import { withEm } from '../components/ui'
 import type { Block, BlockType, Lang, SitePage } from './types'
 import { Icon, cx, mediaUrl } from './ui'
 
-export const BLOCK_META: Record<BlockType, { label: string; icon: FeatherName; desc: string }> = {
+export const BLOCK_META: Record<BlockType, { label: string; icon: string; desc: string }> = {
   hero: { label: 'Hero', icon: 'layout', desc: 'Large heading on the gradient band, with buttons.' },
   text: { label: 'Text', icon: 'align-left', desc: 'Eyebrow, heading and paragraphs.' },
   cards: { label: 'Cards', icon: 'grid', desc: 'A heading followed by a grid of cards.' },
@@ -63,7 +62,13 @@ export function BlockView({ block, lang }: { block: Block; lang: Lang }) {
           <div className="zp-cards">
             {c.items.map((item, i) => (
               <div key={i} className="zp-card">
-                <span className="zp-card__num">{String(i + 1).padStart(2, '0')}</span>
+                {item.icon ? (
+                  <span className="zp-card__icon">
+                    <Icon name={item.icon} size={13} />
+                  </span>
+                ) : (
+                  <span className="zp-card__num">{String(i + 1).padStart(2, '0')}</span>
+                )}
                 <strong>{item.title || '—'}</strong>
                 {item.text && <span>{item.text}</span>}
               </div>

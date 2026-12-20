@@ -1,14 +1,18 @@
 import { Link } from 'react-router'
 import { StripeGradient } from '../../components/StripeGradient'
-import type { FeatherName } from '../../components/FeatherIcon'
 import { useSession } from '../auth'
+import { sampleTraffic } from '../sample'
 import { useStore } from '../store'
 import type { ActivityArea, ZmsState } from '../types'
 import { Btn, Card, Icon, PAGE_STATUS, StatusPill, ARTICLE_STATUS, ZAF_STATUS, relativeTime, siteUrl, useTitle } from '../ui'
 
+type FeatherName = string
+
 const AREA_ICON: Record<ActivityArea, FeatherName> = {
   pages: 'file',
+  about: 'user',
   journal: 'edit-2',
+  comments: 'message-circle',
   zaf: 'book',
   expertise: 'briefcase',
   media: 'image',
@@ -59,26 +63,29 @@ export default function Overview() {
   const coverage = frenchCoverage(state)
   const waiting = draftPages.length + draftArticles.length
 
+  const pendingComments = state.comments.filter((c) => c.status === 'pending')
+  const week = sampleTraffic(7).reduce((n, d) => n + d.visitors, 0)
   const stats: { icon: FeatherName; label: string; value: string; sub: string; to: string }[] = [
-    { icon: 'file', label: 'Pages', value: String(state.pages.length), sub: `${state.pages.length - draftPages.length} published · ${draftPages.length} not published`, to: '/zms/pages/' },
-    { icon: 'book', label: 'ZAF sections drafted', value: `${drafted}/${sections.length}`, sub: `${state.books.length} books · ${inReview.length} in review`, to: '/zms/zaf/' },
-    { icon: 'edit-2', label: 'Journal articles', value: String(state.articles.length), sub: `${state.articles.length - draftArticles.length} published · ${draftArticles.length} drafts`, to: '/zms/journal/' },
-    { icon: 'globe', label: 'French coverage', value: `${coverage}%`, sub: 'Page and article text with a French version', to: '/zms/pages/' },
+    { icon: 'bar-chart-2', label: 'Visitors this week', value: new Intl.NumberFormat('en-GB').format(week), sub: 'Sample data', to: '/zms/visitors/' },
+    { icon: 'message-circle', label: 'Comments to review', value: String(pendingComments.length), sub: `${state.comments.length} comments in total`, to: '/zms/comments/' },
+    { icon: 'edit-2', label: 'Journal articles', value: String(state.articles.length), sub: `${state.articles.reduce((n, a) => n + a.likes, 0)} likes · ${draftArticles.length} drafts`, to: '/zms/journal/' },
+    { icon: 'book', label: 'ZAF sections drafted', value: `${drafted}/${sections.length}`, sub: `${state.books.length} books · ${coverage}% French coverage`, to: '/zms/zaf/' },
   ]
 
   const attention = [
+    ...pendingComments.map((c) => ({ key: `c-${c.id}`, icon: 'message-circle' as FeatherName, title: `${c.name}: “${c.text.slice(0, 60)}${c.text.length > 60 ? '…' : ''}”`, meta: <StatusPill map={{ pending: ['Pending', 'amber'] }} value="pending" />, to: `/zms/comments/?comment=${c.id}` })),
     ...draftPages.map((p) => ({ key: `p-${p.id}`, icon: 'file' as FeatherName, title: p.title.en, meta: <StatusPill map={PAGE_STATUS} value={p.status} />, to: `/zms/pages/${p.id}/` })),
     ...draftArticles.map((a) => ({ key: `a-${a.id}`, icon: 'edit-2' as FeatherName, title: a.title.en || 'Untitled article', meta: <StatusPill map={ARTICLE_STATUS} value={a.status} />, to: `/zms/journal/${a.id}/` })),
-    ...inReview.map((s) => ({ key: `s-${s.id}`, icon: 'book' as FeatherName, title: `${s.id} · ${s.title.en}`, meta: <StatusPill map={ZAF_STATUS} value={s.status} />, to: `/zms/zaf/?section=${s.id}` })),
+    ...inReview.map((s) => ({ key: `s-${s.id}`, icon: 'book' as FeatherName, title: `${s.id} · ${s.title.en}`, meta: <StatusPill map={ZAF_STATUS} value={s.status} />, to: `/zms/zaf/sections/${s.id}/` })),
   ]
 
   const quick: [FeatherName, string, string][] = [
-    ['file', 'New page', '/zms/pages/?new=1'],
-    ['edit-2', 'Write an article', '/zms/journal/?new=1'],
-    ['book', 'Add a ZAF section', '/zms/zaf/?new=1'],
+    ['edit-2', 'Write an article', '/zms/journal/new/'],
+    ['message-circle', 'Answer comments', '/zms/comments/'],
+    ['file', 'Edit a page', '/zms/pages/'],
+    ['user', 'Update About', '/zms/about/'],
+    ['book', 'Add a ZAF section', '/zms/zaf/sections/new/'],
     ['upload', 'Upload media', '/zms/media/?upload=1'],
-    ['navigation', 'Edit navigation', '/zms/navigation/'],
-    ['settings', 'Site settings', '/zms/settings/'],
   ]
 
   return (
@@ -93,11 +100,11 @@ export default function Overview() {
             {greeting()}, {firstName}.
           </h1>
           <p className="z-welcome__text">
-            Here is the state of zawatu.com: {drafted} of {sections.length} ZAF sections drafted, {waiting === 0 ? 'nothing waiting to be published' : `${waiting} ${waiting === 1 ? 'item' : 'items'} waiting to be published`}.
+            {pendingComments.length > 0 ? `${pendingComments.length} ${pendingComments.length === 1 ? 'comment is' : 'comments are'} waiting for a reply` : 'No comments waiting'}, and {waiting === 0 ? 'nothing is waiting to be published' : `${waiting} ${waiting === 1 ? 'item is' : 'items are'} waiting to be published`}.
           </p>
           <div className="z-welcome__actions">
-            <Btn variant="primary" icon="plus" to="/zms/pages/?new=1">
-              New page
+            <Btn variant="primary" icon="message-circle" to="/zms/comments/">
+              Review comments
             </Btn>
             <Btn icon="external-link" href={siteUrl('')}>
               Open the site
@@ -160,16 +167,11 @@ export default function Overview() {
               })}
             </ul>
           </Card>
-          <Card title="Visitor analytics">
-            <p className="z-muted z-small">
-              Not installed. The privacy page states that the site uses no advertising or analytics trackers. A privacy-friendly analytics service can be connected with the backend.
-            </p>
-          </Card>
         </div>
       </div>
 
       <div className="z-grid z-grid--half">
-        <Card title="Needs attention" desc="Drafts, hidden pages and sections in review.">
+        <Card title="Needs attention" desc="Comments to answer, drafts and sections in review.">
           {attention.length === 0 ? (
             <p className="z-allclear">
               <Icon name="check-circle" size={18} />
@@ -203,6 +205,10 @@ export default function Overview() {
           </div>
         </Card>
       </div>
+      <p className="z-footnote">
+        <Icon name="info" size={14} />
+        Design preview: changes are saved in this browser only. Visitors, likes and comments show sample data until the backend is connected.
+      </p>
     </div>
   )
 }

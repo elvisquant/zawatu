@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
-import type { FeatherName } from '../../components/FeatherIcon'
+import { Link, useNavigate, useParams } from 'react-router'
+import { SITE } from '../../content/site'
 import { ARTICLE_IDS } from '../catalog'
 import { ImageField } from '../MediaPicker'
 import { Markdown, readingMinutes, wordCount } from '../md'
@@ -11,8 +11,9 @@ import {
   Badge,
   Btn,
   Card,
-  ConfirmModal,
+  ConfirmButton,
   EmptyState,
+  Icon,
   IconBtn,
   Input,
   LangTabs,
@@ -32,10 +33,10 @@ import {
 
 export default function ArticleEditorRoute() {
   const { id } = useParams()
-  return <ArticleEditor key={id} id={id} />
+  return <ArticleEditor key={id ?? 'new'} id={id} />
 }
 
-type Tool = { icon: FeatherName; label: string; wrap?: [string, string]; prefix?: string }
+type Tool = { icon: string; label: string; wrap?: [string, string]; prefix?: string }
 
 const TOOLS: Tool[] = [
   { icon: 'hash', label: 'Heading', prefix: '## ' },
@@ -47,37 +48,68 @@ const TOOLS: Tool[] = [
   { icon: 'link', label: 'Link', wrap: ['[', '](https://)'] },
 ]
 
+const today = () => new Date().toISOString().slice(0, 10)
+
+function blankArticle(category: string): Article {
+  return {
+    id: '',
+    slug: '',
+    category,
+    cover: '',
+    author: SITE.founder,
+    status: 'draft',
+    published: today(),
+    title: { en: '', fr: '' },
+    summary: { en: '', fr: '' },
+    body: { en: '', fr: '' },
+    likes: 0,
+    updatedAt: nowIso(),
+  }
+}
+
 function ArticleEditor({ id }: { id?: string }) {
   const { state, commit } = useStore()
   const toast = useToast()
   const navigate = useNavigate()
-  const saved = state.articles.find((a) => a.id === id)
+  const isNew = !id
+  const categories = useMemo(() => [...new Set(state.articles.map((a) => a.category))].sort(), [state.articles])
+  const [blank] = useState(() => blankArticle(categories[0] ?? 'System Design'))
+  const saved = isNew ? blank : state.articles.find((a) => a.id === id)
   const { draft, setDraft, dirty, discard } = useDraft<Article>(saved)
   const [lang, setLang] = useState<Lang>('en')
   const [mode, setMode] = useState<'write' | 'preview'>('write')
-  const [deleting, setDeleting] = useState(false)
-  const [newCategory, setNewCategory] = useState(false)
+  const [titleError, setTitleError] = useState('')
   const area = useRef<HTMLTextAreaElement>(null)
-  const categories = useMemo(() => [...new Set(state.articles.map((a) => a.category))].sort(), [state.articles])
-  useTitle(saved ? `Edit · ${saved.title.en || 'Untitled article'}` : 'Article not found')
+  useTitle(isNew ? 'New article' : saved ? `Edit · ${saved.title.en || 'Untitled article'}` : 'Article not found')
 
   const save = (status?: ArticleStatus) => {
     if (!draft) return
-    const slug = slugify(draft.slug) || draft.id
-    if (state.articles.some((a) => a.id !== draft.id && a.slug === slug)) {
+    if (!draft.title.en.trim()) {
+      setTitleError('Give the article an English title.')
+      setLang('en')
+      return
+    }
+    setTitleError('')
+    let slug = slugify(draft.slug || draft.title.en)
+    if (isNew) {
+      const base = slug || 'article'
+      slug = base
+      for (let n = 2; state.articles.some((a) => a.slug === slug); n++) slug = `${base}-${n}`
+    } else if (state.articles.some((a) => a.id !== draft.id && a.slug === slug)) {
       toast('Another article already uses this URL.', 'error')
       return
     }
     let nextStatus = status ?? draft.status
-    if (status === 'published' && draft.published > new Date().toISOString().slice(0, 10)) nextStatus = 'scheduled'
-    const next: Article = { ...draft, slug, status: nextStatus, updatedAt: nowIso() }
-    commit((s) => ({ ...s, articles: s.articles.map((a) => (a.id === next.id ? next : a)) }), {
+    if (status === 'published' && draft.published > today()) nextStatus = 'scheduled'
+    const next: Article = { ...draft, id: isNew ? slug : draft.id, slug, status: nextStatus, updatedAt: nowIso() }
+    commit((s) => ({ ...s, articles: isNew ? [next, ...s.articles] : s.articles.map((a) => (a.id === next.id ? next : a)) }), {
       area: 'journal',
-      action: nextStatus === 'published' && status ? 'Published article' : nextStatus === 'scheduled' && status ? 'Scheduled article' : 'Saved article',
-      target: next.title.en || 'Untitled article',
+      action: isNew ? 'Created article' : nextStatus === 'published' && status ? 'Published article' : nextStatus === 'scheduled' && status ? 'Scheduled article' : 'Saved article',
+      target: next.title.en,
       link: `/zms/journal/${next.id}/`,
     })
-    toast(status ? (nextStatus === 'scheduled' ? `Scheduled for ${draft.published}` : 'Article published') : 'Changes saved')
+    toast(status ? (nextStatus === 'scheduled' ? `Scheduled for ${draft.published}` : 'Article published') : isNew ? 'Article created' : 'Changes saved')
+    if (isNew) navigate(`/zms/journal/${next.id}/`, { replace: true })
   }
 
   useEffect(() => {
@@ -124,10 +156,12 @@ function ArticleEditor({ id }: { id?: string }) {
     })
   }
 
-  const live = ARTICLE_IDS.includes(saved.slug) && saved.status === 'published'
+  const live = !isNew && ARTICLE_IDS.includes(saved.slug) && saved.status === 'published'
   const body = draft.body[lang]
-  const today = new Date().toISOString().slice(0, 10)
-  const publishLabel = draft.published > today ? 'Schedule' : draft.status === 'published' ? (dirty ? 'Publish changes' : 'Published') : 'Publish'
+  const comments = state.comments.filter((c) => c.articleId === draft.id)
+  const pending = comments.filter((c) => c.status === 'pending').length
+  const publishLabel = draft.published > today() ? 'Schedule' : draft.status === 'published' && !isNew ? (dirty ? 'Publish changes' : 'Published') : 'Publish'
+  const slugPreview = slugify(draft.slug || draft.title.en) || 'article-url'
 
   return (
     <div className="z-page">
@@ -135,12 +169,12 @@ function ArticleEditor({ id }: { id?: string }) {
         back={{ to: '/zms/journal/', label: 'Journal' }}
         title={
           <span className="z-titleline">
-            {draft.title[lang] || draft.title.en || 'Untitled article'}
-            <StatusPill map={ARTICLE_STATUS} value={draft.status} />
-            {dirty && <Badge tone="amber" dot={false}>Unsaved</Badge>}
+            {isNew ? 'New article' : draft.title[lang] || draft.title.en || 'Untitled article'}
+            {!isNew && <StatusPill map={ARTICLE_STATUS} value={draft.status} />}
+            {dirty && !isNew && <Badge tone="amber" dot={false}>Unsaved</Badge>}
           </span>
         }
-        desc={`/blog/${draft.slug}/ · Last saved ${relativeTime(saved.updatedAt)}`}
+        desc={isNew ? 'Nothing is created until you save.' : `/blog/${draft.slug}/ · Last saved ${relativeTime(saved.updatedAt)}`}
         actions={
           <>
             {live && (
@@ -149,9 +183,9 @@ function ArticleEditor({ id }: { id?: string }) {
               </Btn>
             )}
             <Btn icon="save" onClick={() => save()} disabled={!dirty}>
-              Save
+              {isNew ? 'Save draft' : 'Save'}
             </Btn>
-            <Btn variant="primary" icon="check" onClick={() => save('published')} disabled={!dirty && draft.status === 'published'}>
+            <Btn variant="primary" icon="check" onClick={() => save('published')} disabled={!isNew && !dirty && draft.status === 'published'}>
               {publishLabel}
             </Btn>
           </>
@@ -161,12 +195,13 @@ function ArticleEditor({ id }: { id?: string }) {
       <div className="z-grid z-grid--editor">
         <Card className="z-writer">
           <div className="z-writer__top">
-            <LangTabs value={lang} onChange={setLang} missing={{ fr: !draft.title.fr.trim() || !draft.body.fr.trim() }} />
+            <LangTabs value={lang} onChange={setLang} missing={{ fr: !isNew && (!draft.title.fr.trim() || !draft.body.fr.trim()) }} />
             <span className="z-muted z-small">
               {wordCount(body)} words · {readingMinutes(body)} min read
             </span>
           </div>
-          <input className="z-input z-input--title" value={draft.title[lang]} onChange={(e) => setLocal('title', e.target.value)} placeholder={lang === 'fr' ? 'Titre de l’article' : 'Article title'} aria-label="Title" />
+          <input className="z-input z-input--title" value={draft.title[lang]} onChange={(e) => setLocal('title', e.target.value)} placeholder={lang === 'fr' ? 'Titre de l’article' : 'Article title'} aria-label="Title" autoFocus={isNew} />
+          {titleError && <p className="z-field__error">{titleError}</p>}
           <TextArea label="Summary" hint="Shown on the journal page and in search results." counter={220} rows={2} value={draft.summary[lang]} onChange={(e) => setLocal('summary', e.target.value)} />
           <div className="z-mdedit">
             <div className="z-mdedit__bar">
@@ -186,7 +221,7 @@ function ArticleEditor({ id }: { id?: string }) {
               />
             </div>
             {mode === 'write' ? (
-              <textarea ref={area} className="z-mdedit__area" value={body} onChange={(e) => setLocal('body', e.target.value)} placeholder={lang === 'fr' ? 'Rédigez en Markdown…' : 'Write in Markdown…'} aria-label="Article body" spellCheck />
+              <textarea ref={area} className="z-mdedit__area" value={body} onChange={(e) => setLocal('body', e.target.value)} placeholder={lang === 'fr' ? 'Rédigez en Markdown… (## pour un titre, - pour une liste)' : 'Write in Markdown… (## for a heading, - for a list)'} aria-label="Article body" spellCheck />
             ) : (
               <div className="z-mdedit__preview">{body.trim() ? <Markdown source={body} /> : <p className="z-muted">Nothing to preview yet.</p>}</div>
             )}
@@ -206,7 +241,7 @@ function ArticleEditor({ id }: { id?: string }) {
                   ['published', 'Published'],
                 ]}
               />
-              <Input label="Publication date" type="date" value={draft.published} onChange={(e) => set('published', e.target.value)} hint={draft.published > today ? 'A future date schedules the article.' : undefined} />
+              <Input label="Publication date" type="date" value={draft.published} onChange={(e) => set('published', e.target.value)} hint={draft.published > today() ? 'A future date schedules the article.' : undefined} />
               <Input label="Author" value={draft.author} onChange={(e) => set('author', e.target.value)} />
             </div>
           </Card>
@@ -218,54 +253,62 @@ function ArticleEditor({ id }: { id?: string }) {
                 </label>
                 <span className="z-prefix">
                   <span>/blog/</span>
-                  <input id="ae-slug" className="z-input" value={draft.slug} onChange={(e) => set('slug', e.target.value)} disabled={ARTICLE_IDS.includes(saved.id)} />
+                  <input id="ae-slug" className="z-input" value={isNew ? draft.slug : draft.slug} placeholder={slugPreview} onChange={(e) => set('slug', e.target.value)} disabled={!isNew && ARTICLE_IDS.includes(saved.id)} />
                 </span>
-                {ARTICLE_IDS.includes(saved.id) && <p className="z-field__hint">Published articles keep their URL so links keep working.</p>}
+                {!isNew && ARTICLE_IDS.includes(saved.id) && <p className="z-field__hint">Published articles keep their URL so links keep working.</p>}
               </div>
-              {newCategory ? (
-                <Input label="New category" value={draft.category} onChange={(e) => set('category', e.target.value)} autoFocus hint="Press Done when finished." />
-              ) : (
-                <Select label="Category" value={draft.category} onChange={(e) => set('category', e.target.value)} options={[...new Set([...categories, draft.category])].map((c) => [c, c])} />
-              )}
-              <Btn size="sm" variant="ghost" icon={newCategory ? 'check' : 'plus'} onClick={() => setNewCategory((v) => !v)}>
-                {newCategory ? 'Done' : 'New category'}
-              </Btn>
+              <Input label="Category" list="zms-categories" value={draft.category} onChange={(e) => set('category', e.target.value)} hint="Choose one or type a new category." />
+              <datalist id="zms-categories">
+                {categories.map((c) => (
+                  <option key={c} value={c} />
+                ))}
+              </datalist>
             </div>
           </Card>
           <Card title="Cover image">
             <ImageField label="Cover" value={draft.cover} onChange={(src) => set('cover', src)} />
           </Card>
-          <Card title="Search preview">
-            <div className="z-serp">
-              <span className="z-serp__url">zawatu.com/{lang === 'fr' ? 'fr/' : ''}blog/{draft.slug}/</span>
-              <span className="z-serp__title">{draft.title[lang] || 'Untitled article'} — Zawatu</span>
-              <span className="z-serp__desc">{draft.summary[lang] || 'Add a summary to control what search engines show.'}</span>
-            </div>
-          </Card>
-          <Card className="z-card--danger">
-            <div className="z-dangerrow">
-              <p className="z-muted z-small">Remove this article in both languages.</p>
-              <Btn variant="danger" icon="trash-2" onClick={() => setDeleting(true)}>
-                Delete
-              </Btn>
-            </div>
-          </Card>
+          {!isNew && (
+            <Card title="Engagement" desc="Sample numbers until the backend collects real ones.">
+              <div className="z-engage">
+                <div>
+                  <Icon name="heart" size={16} />
+                  <strong>{draft.likes}</strong>
+                  <span>likes</span>
+                </div>
+                <div>
+                  <Icon name="message-circle" size={16} />
+                  <strong>{comments.length}</strong>
+                  <span>comments</span>
+                </div>
+              </div>
+              <Link to={`/zms/comments/?article=${draft.id}`} className="z-linkbtn z-small">
+                {pending ? `Review ${pending} pending ${pending === 1 ? 'comment' : 'comments'}` : 'Open comments'}
+              </Link>
+            </Card>
+          )}
+          {!isNew && (
+            <Card className="z-card--danger">
+              <div className="z-dangerrow">
+                <p className="z-muted z-small">Remove this article in both languages.</p>
+                <ConfirmButton
+                  onConfirm={() => {
+                    commit((s) => ({ ...s, articles: s.articles.filter((a) => a.id !== draft.id), comments: s.comments.filter((c) => c.articleId !== draft.id) }), {
+                      area: 'journal',
+                      action: 'Deleted article',
+                      target: draft.title.en || 'Untitled article',
+                    })
+                    toast('Article deleted')
+                    navigate('/zms/journal/')
+                  }}
+                />
+              </div>
+            </Card>
+          )}
         </div>
       </div>
 
-      <SaveBar dirty={dirty} onDiscard={discard} onSave={() => save()} />
-      {deleting && (
-        <ConfirmModal
-          title="Delete this article?"
-          text="It will be removed from this workspace in both languages. This cannot be undone."
-          onConfirm={() => {
-            commit((s) => ({ ...s, articles: s.articles.filter((a) => a.id !== draft.id) }), { area: 'journal', action: 'Deleted article', target: draft.title.en || 'Untitled article' })
-            toast('Article deleted')
-            navigate('/zms/journal/')
-          }}
-          onClose={() => setDeleting(false)}
-        />
-      )}
+      <SaveBar dirty={dirty} onDiscard={discard} onSave={() => save()} saveLabel={isNew ? 'Save draft' : 'Save changes'} />
     </div>
   )
 }

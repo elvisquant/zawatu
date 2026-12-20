@@ -1,5 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { seedState, uid } from './seed'
+import { seedAbout, seedState, uid } from './seed'
+import { SAMPLE_LIKES, sampleComments } from './sample'
+import { SERVICE_FEATHER } from '../lib/assets'
+import type { ServiceIcon } from '../i18n/strings'
 import type { Activity, ZmsState } from './types'
 
 /**
@@ -24,12 +27,37 @@ interface StoreValue {
 
 const StoreContext = createContext<StoreValue | null>(null)
 
+/**
+ * Brings data saved by an earlier ZMS version up to date, keeping the user's edits:
+ * v1 → v2 adds About, comments, likes and card icons, and moves About out of Pages.
+ */
+function migrate(data: unknown): ZmsState | null {
+  const d = data as Partial<ZmsState> & { version?: number }
+  if (!d || !Array.isArray(d.pages) || !Array.isArray(d.articles)) return null
+  if (d.version === 2) return d as ZmsState
+  if (d.version !== 1) return null
+  const seed = seedState()
+  const articles = d.articles.map((a) => ({ ...a, likes: a.likes ?? SAMPLE_LIKES[a.slug] ?? 0 }))
+  return {
+    ...(d as ZmsState),
+    version: 2,
+    pages: d.pages.filter((p) => p.id !== 'about'),
+    about: seedAbout(),
+    articles,
+    comments: sampleComments(
+      articles.map((a) => a.id),
+      seed.settings.account.name,
+    ),
+    services: (d.services ?? seed.services).map((s) => ({ ...s, icon: SERVICE_FEATHER[s.icon as ServiceIcon] ?? s.icon })),
+  }
+}
+
 function load(): ZmsState {
   try {
     const raw = localStorage.getItem(KEY)
     if (raw) {
-      const parsed = JSON.parse(raw) as ZmsState
-      if (parsed && parsed.version === 1 && Array.isArray(parsed.pages)) return parsed
+      const migrated = migrate(JSON.parse(raw))
+      if (migrated) return migrated
     }
   } catch {
     /* unreadable data falls back to the seed */
@@ -50,7 +78,8 @@ export function ZmsStoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (first.current) {
       first.current = false
-      if (localStorage.getItem(KEY)) return
+      const raw = localStorage.getItem(KEY)
+      if (raw && raw.includes('"version":2')) return
     }
     try {
       localStorage.setItem(KEY, JSON.stringify(persistable(state)))
@@ -75,8 +104,8 @@ export function ZmsStoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const importState = useCallback((json: string) => {
-    const parsed = JSON.parse(json) as ZmsState
-    if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.pages) || !Array.isArray(parsed.articles)) throw new Error('This file is not a ZMS export.')
+    const parsed = migrate(JSON.parse(json))
+    if (!parsed) throw new Error('This file is not a ZMS export.')
     setState({ ...parsed, activity: [{ id: uid('act'), at: new Date().toISOString(), area: 'system', action: 'Imported data', target: 'From a ZMS export file' }, ...parsed.activity] })
   }, [])
 

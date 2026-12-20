@@ -10,8 +10,10 @@ import { SITE } from '../content/site'
 import type { ContentBlock } from '../content/types'
 import { books } from '../content/zaf'
 import { STRINGS, type Strings } from '../i18n/strings'
+import { SERVICE_FEATHER } from '../lib/assets'
 import { PAGE_DEFS } from './catalog'
-import type { Article, Block, BlockContent, BlockType, L, Lang, MediaItem, NavItem, Release, SitePage, ZBook, ZService, ZmsState } from './types'
+import { SAMPLE_LIKES, sampleComments } from './sample'
+import type { AboutData, Article, Block, BlockContent, BlockType, L, Lang, MediaItem, NavItem, Release, SitePage, ZBook, ZService, ZmsState } from './types'
 
 const LANGS: Lang[] = ['en', 'fr']
 const plain = (s: string) => s.replace(/\*/g, '')
@@ -35,7 +37,7 @@ export function newBlock(type: BlockType): Block {
   const starter: Record<BlockType, Partial<BlockContent>> = {
     hero: { eyebrow: 'Eyebrow', title: 'A clear headline with a *key phrase.*', body: 'One or two sentences that explain the page.', ctaLabel: 'Discuss your system', ctaLink: 'contact/' },
     text: { eyebrow: 'Section', title: 'Section title', body: 'Write the paragraph here.' },
-    cards: { eyebrow: 'Section', title: 'Three things to know', items: [1, 2, 3].map((n) => ({ title: `Card ${n}`, text: 'Short supporting text.' })) },
+    cards: { eyebrow: 'Section', title: 'Three things to know', items: (['target', 'layers', 'check-circle'] as const).map((icon, n) => ({ title: `Card ${n + 1}`, text: 'Short supporting text.', icon })) },
     cta: { title: 'Tell us what your system *needs to do.*', body: 'Share the current environment, the problem and the outcome you need.', ctaLabel: 'Discuss your system', ctaLink: 'contact/' },
     image: { image: 'images/case-study.svg', caption: 'Caption for the image.' },
     quote: { body: 'A sentence worth quoting.', name: SITE.founder, role: 'Founder of Zawatu' },
@@ -46,6 +48,10 @@ export function newBlock(type: BlockType): Block {
 
 const cta = (id: string) =>
   block(id, 'cta', (t) => ({ title: t.cta.title, body: t.cta.text, ctaLabel: t.nav.talk, ctaLink: 'contact/', cta2Label: t.cta.options[1]!.link, cta2Link: 'zaf/' }))
+
+const STEP_ICONS = ['compass', 'search', 'pen-tool', 'map', 'check-circle']
+const ZAF_ICONS = ['target', 'key', 'link', 'trending-up']
+const OUTPUT_ICONS = ['map', 'search', 'git-branch', 'flag']
 
 /** Section content for each built-in page, taken from the published copy. */
 const SECTIONS: Record<string, () => Block[]> = {
@@ -59,26 +65,16 @@ const SECTIONS: Record<string, () => Block[]> = {
       cta2Label: t.home.exploreZaf,
       cta2Link: 'zaf/',
     })),
-    block('home-practice', 'cards', (t) => ({ eyebrow: t.home.practiceLabel, title: t.home.expertise.title, body: t.home.expertise.intro, items: t.services.map((s) => ({ title: s.title, text: s.desc })) })),
+    block('home-practice', 'cards', (t) => ({ eyebrow: t.home.practiceLabel, title: t.home.expertise.title, body: t.home.expertise.intro, items: t.services.map((s) => ({ title: s.title, text: s.desc, icon: SERVICE_FEATHER[s.icon] })) })),
     block('home-review', 'text', (t) => ({ eyebrow: t.review.eyebrow, title: t.home.reviewTitle, body: t.review.desc, ctaLabel: t.home.bento.reviewCta, ctaLink: 'consultation/' })),
-    block('home-zaf', 'cards', (t) => ({ eyebrow: t.home.zafDev.eyebrow, title: t.home.zaf.title, body: t.home.zaf.intro, items: t.home.zaf.principles.map((p) => ({ title: p, text: '' })), ctaLabel: t.home.zafDev.cta, ctaLink: 'zaf/' })),
-    block('home-approach', 'cards', (t) => ({ eyebrow: t.approach.title, title: t.approach.heading, body: t.approach.intro, items: t.approach.steps.map((s) => ({ title: s.title, text: s.desc })) })),
+    block('home-zaf', 'cards', (t) => ({ eyebrow: t.home.zafDev.eyebrow, title: t.home.zaf.title, body: t.home.zaf.intro, items: t.home.zaf.principles.map((p, i) => ({ title: p, text: '', icon: ZAF_ICONS[i] })), ctaLabel: t.home.zafDev.cta, ctaLink: 'zaf/' })),
+    block('home-approach', 'cards', (t) => ({ eyebrow: t.approach.title, title: t.approach.heading, body: t.approach.intro, items: t.approach.steps.map((s, i) => ({ title: s.title, text: s.desc, icon: STEP_ICONS[i] })) })),
     block('home-founder', 'quote', (t) => ({ body: t.about.note, name: SITE.founder, role: t.about.role })),
     cta('home-cta'),
   ],
-  about: () => [
-    block('about-hero', 'hero', (t) => ({ eyebrow: t.nav.about, title: t.about.title, body: t.about.intro, ctaLabel: t.nav.talk, ctaLink: 'contact/', cta2Label: 'LinkedIn', cta2Link: SITE.linkedin })),
-    block('about-founder', 'text', (t) => ({ eyebrow: t.about.founderEyebrow, title: SITE.founder, body: t.about.body })),
-    block('about-note', 'quote', (t) => ({ body: t.about.note, name: SITE.founder, role: t.about.role })),
-    block('about-career', 'cards', (t) => ({ eyebrow: t.about.backgroundEyebrow, title: t.about.backgroundTitle, body: t.about.backgroundText, items: t.about.timeline.map((i) => ({ title: `${i.org} · ${i.role}`, text: i.desc })) })),
-    block('about-why', 'text', (t) => ({ eyebrow: t.about.whyEyebrow, title: t.about.whyTitle, body: t.about.whyText.join('\n\n') })),
-    block('about-experience', 'cards', (t) => ({ eyebrow: t.about.experienceEyebrow, title: t.about.tableTitle, items: t.about.tableRows.map(([area, , out]) => ({ title: area ?? '', text: out ?? '' })) })),
-    block('about-zaf', 'text', (t) => ({ eyebrow: 'ZAF', title: t.about.zafTitle, body: t.about.zafText, ctaLabel: t.about.zafCta, ctaLink: 'zaf/' })),
-    cta('about-cta'),
-  ],
   approach: () => [
     block('approach-hero', 'hero', (t) => ({ eyebrow: t.approach.title, title: t.approach.heading, body: t.approach.intro, ctaLabel: t.nav.talk, ctaLink: 'contact/' })),
-    block('approach-steps', 'cards', (t) => ({ eyebrow: t.approach.stepsEyebrow, title: t.approach.stepsTitle, items: t.approach.steps.map((s) => ({ title: s.title, text: s.desc })) })),
+    block('approach-steps', 'cards', (t) => ({ eyebrow: t.approach.stepsEyebrow, title: t.approach.stepsTitle, items: t.approach.steps.map((s, i) => ({ title: s.title, text: s.desc, icon: STEP_ICONS[i] })) })),
     cta('approach-cta'),
   ],
   contact: () => [
@@ -92,13 +88,13 @@ const SECTIONS: Record<string, () => Block[]> = {
   ],
   services: () => [
     block('services-hero', 'hero', (t) => ({ eyebrow: t.servicesPage.eyebrow, title: t.home.expertise.title, body: t.home.expertise.intro, ctaLabel: t.nav.talk, ctaLink: 'contact/', cta2Label: t.home.bento.reviewCta, cta2Link: 'consultation/' })),
-    block('services-practice', 'cards', (t) => ({ eyebrow: t.home.bento.eyebrow, title: t.servicesPage.contextTitle, items: t.services.map((s) => ({ title: s.title, text: s.desc })) })),
+    block('services-practice', 'cards', (t) => ({ eyebrow: t.home.bento.eyebrow, title: t.servicesPage.contextTitle, items: t.services.map((s) => ({ title: s.title, text: s.desc, icon: SERVICE_FEATHER[s.icon] })) })),
     block('services-ai', 'text', (t) => ({ eyebrow: t.home.aiArea, title: t.servicesPage.aiTitle, body: t.servicesPage.aiText })),
     cta('services-cta'),
   ],
   consultation: () => [
     block('consultation-hero', 'hero', (t) => ({ eyebrow: t.consultation.eyebrow, title: t.review.title, body: t.review.desc, ctaLabel: t.booking.button, ctaLink: SITE.calendly, cta2Label: t.nav.talk, cta2Link: 'contact/' })),
-    block('consultation-outputs', 'cards', (t) => ({ eyebrow: t.review.outputsTitle, title: t.booking.title, body: t.booking.text, items: t.review.outputs.map((o) => ({ title: o, text: '' })) })),
+    block('consultation-outputs', 'cards', (t) => ({ eyebrow: t.review.outputsTitle, title: t.booking.title, body: t.booking.text, items: t.review.outputs.map((o, i) => ({ title: o, text: '', icon: OUTPUT_ICONS[i] })) })),
     block('consultation-before', 'text', (t) => ({ eyebrow: t.booking.eyebrow, title: t.booking.beforeTitle, body: t.booking.beforeText })),
     block('consultation-policy', 'text', (t) => ({ eyebrow: t.booking.policyLink, title: t.consultation.policyTitle, body: t.consultation.policy })),
   ],
@@ -111,8 +107,8 @@ const SECTIONS: Record<string, () => Block[]> = {
       eyebrow: t.zaf.resourcesEyebrow,
       title: t.zaf.resourcesTitle,
       items: [
-        { title: t.zaf.readTitle, text: t.zaf.readText },
-        { title: t.zaf.supportTitle, text: t.zaf.supportText },
+        { title: t.zaf.readTitle, text: t.zaf.readText, icon: 'book-open' },
+        { title: t.zaf.supportTitle, text: t.zaf.supportText, icon: 'layers' },
       ],
       caption: t.zaf.note,
     })),
@@ -142,7 +138,6 @@ const SECTIONS: Record<string, () => Block[]> = {
 
 const PAGE_TITLES: Record<string, (t: Strings, lang: Lang) => string> = {
   home: (_, lang) => (lang === 'fr' ? 'Accueil' : 'Home'),
-  about: (t) => t.nav.about,
   approach: (t) => t.approach.title,
   contact: (t) => t.nav.contact,
   journal: (t) => t.nav.journal,
@@ -230,6 +225,7 @@ function seedArticles(now: string): Article[] {
       title: { en: a.en.title, fr: a.fr.title },
       summary: { en: a.en.summary, fr: a.fr.summary },
       body: { en: blocksToMarkdown(source.en.blocks as ContentBlock[]), fr: blocksToMarkdown(source.fr.blocks as ContentBlock[]) },
+      likes: SAMPLE_LIKES[a.slug] ?? 0,
       updatedAt: now,
     }
   })
@@ -247,6 +243,7 @@ function seedArticles(now: string): Article[] {
       title: { en: a.en.title, fr: a.fr.title },
       summary: { en: firstParagraph(en), fr: firstParagraph(fr) },
       body: { en, fr },
+      likes: SAMPLE_LIKES[a.slug] ?? 0,
       updatedAt: now,
     }
   })
@@ -286,7 +283,7 @@ function seedServices(now: string): ZService[] {
     const fr = STRINGS.fr.services[i]!
     return {
       slug: s.slug,
-      icon: s.icon,
+      icon: SERVICE_FEATHER[s.icon],
       visible: true,
       title: { en: s.title, fr: fr.title },
       short: { en: s.short, fr: fr.short },
@@ -340,6 +337,45 @@ function seedNav(): NavItem[] {
   ]
 }
 
+const CAREER_ICONS = ['code', 'users', 'layers', 'compass']
+const AREA_ICONS = ['share-2', 'database', 'code', 'server', 'cpu']
+
+export function seedAbout(): AboutData {
+  const en = STRINGS.en.about
+  const fr = STRINGS.fr.about
+  return {
+    name: SITE.founder,
+    role: { en: en.role, fr: fr.role },
+    location: { en: en.location, fr: fr.location },
+    email: SITE.technicalEmail,
+    linkedin: SITE.linkedin,
+    photo: '',
+    title: { en: en.title, fr: fr.title },
+    intro: { en: en.intro, fr: fr.intro },
+    body: { en: en.body, fr: fr.body },
+    note: { en: en.note, fr: fr.note },
+    timeline: en.timeline.map((item, i) => ({
+      id: `tl-${i + 1}`,
+      icon: CAREER_ICONS[i] ?? 'briefcase',
+      org: item.org,
+      stage: { en: item.stage, fr: fr.timeline[i]?.stage ?? item.stage },
+      role: { en: item.role, fr: fr.timeline[i]?.role ?? item.role },
+      desc: { en: item.desc, fr: fr.timeline[i]?.desc ?? item.desc },
+    })),
+    areas: en.tableRows.map(([area, experience, deliverables], i) => {
+      const f = fr.tableRows[i] ?? []
+      return {
+        id: `ar-${i + 1}`,
+        icon: AREA_ICONS[i] ?? 'layers',
+        area: { en: area ?? '', fr: f[0] ?? '' },
+        experience: { en: experience ?? '', fr: f[1] ?? '' },
+        deliverables: { en: deliverables ?? '', fr: f[2] ?? '' },
+      }
+    }),
+    updatedAt: library.date + 'T09:00:00.000Z',
+  }
+}
+
 export function seedState(): ZmsState {
   const now = new Date().toISOString()
   const pages: SitePage[] = PAGE_DEFS.map((def) => {
@@ -356,16 +392,22 @@ export function seedState(): ZmsState {
         title: def.id === 'home' ? both((t) => t.meta.homeTitle) : both((t, lang) => plain(hero?.content[lang].title || PAGE_TITLES[def.id]!(t, lang))),
         description: def.id === 'home' ? both((t) => t.meta.siteDescription) : both((t, lang) => hero?.content[lang].body || t.meta.siteDescription),
       },
-      showInNav: ['services', 'zaf', 'approach', 'journal', 'about'].includes(def.id),
+      showInNav: ['services', 'zaf', 'approach', 'journal'].includes(def.id),
       sections,
       updatedAt: library.date + 'T09:00:00.000Z',
     }
   })
   const releases = seedReleases()
+  const articles = seedArticles(now)
   return {
-    version: 1,
+    version: 2,
     pages,
-    articles: seedArticles(now),
+    about: seedAbout(),
+    articles,
+    comments: sampleComments(
+      articles.map((a) => a.id),
+      SITE.founder,
+    ),
     books: seedBooks(),
     releases,
     services: seedServices(now),

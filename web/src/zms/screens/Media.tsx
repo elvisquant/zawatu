@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import { nowIso, useStore } from '../store'
 import type { MediaItem } from '../types'
-import { Badge, Btn, Card, ConfirmModal, EmptyState, Icon, Input, PageHead, SearchInput, Segmented, cx, formatBytes, formatDay, mediaUrl, useTitle, useToast } from '../ui'
+import { Badge, Btn, Card, ConfirmButton, EmptyState, Icon, Input, PageHead, SearchInput, Segmented, cx, formatBytes, formatDay, mediaUrl, useTitle, useToast } from '../ui'
 
 /** Uploads up to this size are stored in the browser; larger ones last for the session only. */
 const PERSIST_LIMIT = 400 * 1024
@@ -156,7 +156,6 @@ function MediaDetails({ item, onClose }: { item: MediaItem; onClose: () => void 
   const [name, setName] = useState(item.name)
   const [size, setSize] = useState(item.size)
   const [dims, setDims] = useState('')
-  const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
     if (size > 0) return
@@ -252,9 +251,16 @@ function MediaDetails({ item, onClose }: { item: MediaItem; onClose: () => void 
         </div>
         <div className="z-mediadetail__actions">
           {!item.builtIn && (
-            <Btn variant="danger" icon="trash-2" onClick={() => setDeleting(true)}>
-              Delete
-            </Btn>
+            <ConfirmButton
+              size="sm"
+              confirm={usedIn.length ? `Delete (used ${usedIn.length}×)` : 'Confirm delete'}
+              onConfirm={() => {
+                commit((s) => ({ ...s, media: s.media.filter((m) => m.id !== item.id) }), { area: 'media', action: 'Deleted', target: item.name })
+                if (item.src.startsWith('blob:')) URL.revokeObjectURL(item.src)
+                toast('File deleted')
+                onClose()
+              }}
+            />
           )}
           {item.builtIn && <Badge dot={false}>Site file</Badge>}
           <Btn variant="primary" icon="check" disabled={!dirty} onClick={save} className="z-ml-auto">
@@ -262,19 +268,6 @@ function MediaDetails({ item, onClose }: { item: MediaItem; onClose: () => void 
           </Btn>
         </div>
       </div>
-      {deleting && (
-        <ConfirmModal
-          title={`Delete ${item.name}?`}
-          text={usedIn.length ? `It is used in ${usedIn.length} place(s); those will show no image.` : 'The file will be removed from the media library.'}
-          onConfirm={() => {
-            commit((s) => ({ ...s, media: s.media.filter((m) => m.id !== item.id) }), { area: 'media', action: 'Deleted', target: item.name })
-            if (item.src.startsWith('blob:')) URL.revokeObjectURL(item.src)
-            toast('File deleted')
-            onClose()
-          }}
-          onClose={() => setDeleting(false)}
-        />
-      )}
     </Card>
   )
 }

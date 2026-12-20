@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { signOut, useSession } from '../auth'
 import { useStore } from '../store'
 import type { Lang, Settings as SettingsData } from '../types'
-import { Badge, Btn, Card, ConfirmModal, Icon, Input, LangTabs, PageHead, SaveBar, Select, Tabs, TextArea, formatDay, mediaUrl, relativeTime, useDraft, useTitle, useToast } from '../ui'
+import { Badge, Btn, Card, ConfirmButton, Icon, Input, LangTabs, PageHead, SaveBar, Select, Tabs, TextArea, formatDay, mediaUrl, relativeTime, useDraft, useTitle, useToast } from '../ui'
 
 type Tab = 'general' | 'contact' | 'seo' | 'account' | 'data'
 const TABS: [Tab, string][] = [
@@ -206,7 +206,6 @@ function DataTab() {
   const { state, exportState, importState, reset } = useStore()
   const toast = useToast()
   const file = useRef<HTMLInputElement>(null)
-  const [resetting, setResetting] = useState(false)
   const bytes = new Blob([exportState()]).size
 
   const download = () => {
@@ -270,23 +269,17 @@ function DataTab() {
       <Card title="Reset workspace" className="z-card--danger">
         <div className="z-dangerrow">
           <p className="z-muted z-small">Restores every page, article and setting from the live site content and clears your edits and activity.</p>
-          <Btn variant="danger" icon="rotate-ccw" onClick={() => setResetting(true)}>
-            Reset
-          </Btn>
+          <ConfirmButton
+            label="Reset"
+            icon="rotate-ccw"
+            confirm="Confirm reset"
+            onConfirm={() => {
+              reset()
+              toast('Workspace reset to the live content')
+            }}
+          />
         </div>
       </Card>
-      {resetting && (
-        <ConfirmModal
-          title="Reset the workspace?"
-          text="All edits made in this browser are replaced by the live site content. Export first if you want to keep them."
-          confirm="Reset workspace"
-          onConfirm={() => {
-            reset()
-            toast('Workspace reset to the live content')
-          }}
-          onClose={() => setResetting(false)}
-        />
-      )}
       <Card title="About this preview">
         <p className="z-muted z-small">
           <Icon name="info" size={14} /> ZMS is a design of the future admin. Sign-in is checked in the browser and protects nothing yet; edits never reach zawatu.com. The backend will add real accounts, storage and publishing.
