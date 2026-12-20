@@ -61,6 +61,28 @@ jobs:
       pages: write
       id-token: write
     steps:
+      # While Settings → Pages → Source is still "Deploy from a branch", GitHub also
+      # publishes the repository README on every push, and the last deployment wins.
+      # Wait for that build of this commit to finish so this deployment lands last.
+      - name: Let GitHub's branch build finish first
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          type=$(gh api "repos/$REPO/pages" --jq .build_type 2>/dev/null || echo unknown)
+          echo "Pages build type: $type"
+          if [ "$type" != "legacy" ]; then exit 0; fi
+          echo "::warning::Pages source is 'Deploy from a branch'. Set Settings → Pages → Source to 'GitHub Actions' so only this workflow publishes the site."
+          for i in $(seq 1 48); do
+            latest=$(gh api "repos/$REPO/pages/builds/latest" --jq '"\(.commit) \(.status)"' 2>/dev/null || echo "- -")
+            echo "Branch build: $latest"
+            case "$latest" in
+              "$SHA built"|"$SHA errored") sleep 20; exit 0 ;;
+            esac
+            sleep 5
+          done
+          echo "::warning::GitHub's branch build did not finish in time; publishing anyway."
       - name: Publish website
         id: deployment
         uses: actions/deploy-pages@v4
